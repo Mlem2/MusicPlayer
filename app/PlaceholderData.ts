@@ -8,7 +8,11 @@ export const createMusicStore = () =>
   createMergeableStore().setDefaultContent([
     {
       music: {
-        "1": { name: "Learn TinyBase", artist: "", file: "" },
+        "1": {
+          name: "Learn TinyBase",
+          artist: "",
+          file: "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3",
+        },
         "2": { name: "Build an app", artist: "", file: "" },
       },
     },
