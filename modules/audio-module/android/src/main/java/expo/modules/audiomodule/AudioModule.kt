@@ -2,36 +2,119 @@ package expo.modules.audiomodule
 
 import android.media.MediaPlayer
 import android.net.Uri
-import android.util.Log
+import android.os.Handler
+import android.os.Looper
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import java.io.File
 import kotlin.IllegalArgumentException
 import kotlin.IllegalStateException
-import kotlin.system.measureTimeMillis
 
 class AudioModule : Module() {
     private var player: MediaPlayer? = null
+    private val handler = Handler(Looper.getMainLooper())
+    private var progressRunnable: Runnable? = null
 
     override fun definition() = ModuleDefinition {
         Name("AudioModule")
-        val context = appContext.reactContext
-            ?: throw IllegalStateException("React context is unavailable")
+
+        Events("onProgressUpdate")
 
         Function("playAudio") { source: String ->
-
-            val uri = Uri.parse(source)
+            val context = appContext.reactContext
+                ?: throw IllegalStateException("React context is unavailable")
 
             player?.release()
-            val timeTaken = measureTimeMillis {
-                player = MediaPlayer.create(context, uri)
-                    ?: throw IllegalArgumentException(
-                        "Unable to create MediaPlayer for URI: $source"
-                    )
-            }
+            player = null
 
-            Log.d("AudioModule", "Time taken to create MediaPlayer: $timeTaken ms")
+            player = MediaPlayer.create(context, resolveUri(source))
+                ?: throw IllegalArgumentException(
+                    "Unable to create MediaPlayer for URI: $source"
+                )
 
             player?.start()
+            startTimer()
         }
+
+        AsyncFunction("pauseAudio") {
+            val currentPlayer = player ?: return@AsyncFunction
+            if (currentPlayer.isPlaying) {
+                currentPlayer.pause()
+                stopTimer()
+            } else {
+                currentPlayer.start()
+                startTimer()
+            }
+        }
+
+        AsyncFunction("seekAudio") { seconds: Double ->
+            val currentPlayer = player ?: return@AsyncFunction
+            val durationMs = currentPlayer.duration.coerceAtLeast(0)
+            val positionMs = (seconds * 1000.0)
+                .coerceIn(0.0, durationMs.toDouble())
+                .toInt()
+            currentPlayer.seekTo(positionMs)
+            sendProgressEvent()
+        }
+
+        AsyncFunction("getAudioProgress") {
+            (player?.currentPosition ?: 0) / 1000.0
+        }
+
+        OnDestroy {
+            stopTimer()
+            player?.release()
+            player = null
+        }
+    }
+
+    private fun resolveUri(source: String): Uri {
+        if (
+            source.startsWith("content://") ||
+            source.startsWith("file://") ||
+            source.startsWith("http://") ||
+            source.startsWith("https://")
+        ) {
+            return Uri.parse(source)
+        }
+
+        val context = appContext.reactContext
+            ?: throw IllegalStateException("React context is unavailable")
+        return Uri.fromFile(File(context.filesDir, source))
+    }
+
+    private fun startTimer() {
+        stopTimer()
+
+        val runnable = object : Runnable {
+            override fun run() {
+                sendProgressEvent()
+                handler.postDelayed(this, 100)
+            }
+        }
+
+        progressRunnable = runnable
+        handler.postDelayed(runnable, 100)
+    }
+
+    private fun stopTimer() {
+        progressRunnable?.let { handler.removeCallbacks(it) }
+        progressRunnable = null
+    }
+
+    private fun sendProgressEvent() {
+        val currentPlayer = player ?: return
+        val duration = currentPlayer.duration
+        if (duration <= 0) {
+            return
+        }
+
+        sendEvent(
+            "onProgressUpdate",
+            mapOf(
+                "currentTime" to currentPlayer.currentPosition / 1000.0,
+                "duration" to duration / 1000.0
+            )
+        )
     }
 }

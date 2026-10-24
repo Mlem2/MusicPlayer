@@ -3,15 +3,20 @@ import AVFoundation
 import AVFAudio
 
 public class AudioModule: Module {
-  private var player: AVPlayer?
+  private var player: AVAudioPlayer?
+  private var progressTimer: Timer?
 
   public func definition() -> ModuleDefinition {
     Name("AudioModule")
 
-    Function("playAudio") { (source: String) -> Void in
-      guard let url = URL(string: source) else {
-        return
+    Events("onProgressUpdate")
+
+    AsyncFunction("playAudio") { (source: String) -> Void in
+      guard let directory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else {
+        fatalError("Could not locate Documents directory")
       }
+
+      let url = directory.appendingPathComponent(source)
 
       do {
         let session = AVAudioSession.sharedInstance()
@@ -23,11 +28,61 @@ public class AudioModule: Module {
 
       self.player?.pause()
 
-      let player = AVPlayer(url: url)
-      player.volume = 1.0
+      do { self.player = try AVAudioPlayer(contentsOf: url)
+      } catch { print(error) }
 
-      self.player = player
-      player.play()
+      player?.volume = 1.0
+      player?.prepareToPlay()
+      player?.play()
+      startTimer()
     }
+
+    AsyncFunction("pauseAudio") { () -> Void in
+      if (player?.isPlaying == true) {
+        player?.pause()
+        stopTimer()
+      } else {
+        player?.play()
+        startTimer()
+      }
+    }
+
+    AsyncFunction("seekAudio") { (seconds: Double) -> Void in
+      guard let player else { return }
+      player.currentTime = max(0, min(seconds, player.duration))
+      sendProgressEvent()
+    }
+
+    AsyncFunction("getAudioProgress") { () -> TimeInterval in
+      if let player {
+        return player.currentTime
+      }
+
+      return 0;
+    }
+  }
+
+  private func startTimer() {
+      stopTimer()
+      DispatchQueue.main.async { [weak self] in
+        self?.progressTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in
+          self?.sendProgressEvent()
+        }
+      }
+    }
+
+  private func stopTimer() {
+    progressTimer?.invalidate()
+    progressTimer = nil
+  }
+
+  private func sendProgressEvent() {
+    guard let player else { return }
+
+    // sendEvent is provided out-of-the-box by ExpoModulesCore
+    sendEvent("onProgressUpdate", [
+      "currentTime": player.currentTime,
+      "duration": player.duration
+    ])
   }
 }
