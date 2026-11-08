@@ -1,9 +1,6 @@
-import { StrictMode, useState } from "react";
-import { StyleSheet, Text, View } from "react-native";
-import { Provider } from "tinybase/ui-react";
+import { StyleSheet } from "react-native";
 import RootLayout from "./app/_layout";
-import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
-import { Store } from "./app/Store";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 
 export default function App() {
   return (

@@ -39,3 +39,12 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# native modules build artifacts
+modules/audio-module/android/build/
+modules/audio-module/android/.gradle/
+modules/audio-module/android/local.properties
+
+# .idea
+modules/audio-module/android/.idea/
+modules/.idea/

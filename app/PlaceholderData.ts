@@ -8,7 +8,11 @@ export const createMusicStore = () =>
   createMergeableStore().setDefaultContent([
     {
       music: {
-        "1": { name: "Learn TinyBase", artist: "", file: "" },
+        "1": {
+          name: "Learn TinyBase",
+          artist: "",
+          file: "Aphotic.mp3",
+        },
         "2": { name: "Build an app", artist: "", file: "" },
       },
     },
