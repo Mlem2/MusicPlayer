@@ -41,10 +41,10 @@ yarn-error.*
 /android
 
 # native modules build artifacts
-modules/audio-modules/android/build/
-modules/audio-modules/android/.gradle/
+modules/audio-module/android/build/
+modules/audio-module/android/.gradle/
+modules/audio-module/android/local.properties
 
 # .idea
-modules/audio-modules/android/.idea/
+modules/audio-module/android/.idea/
 modules/.idea/
-modules/audio-module/android/local.properties
