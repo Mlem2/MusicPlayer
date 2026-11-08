@@ -11,7 +11,7 @@ public class AudioModule: Module {
 
     Events("onProgressUpdate")
 
-    AsyncFunction("playAudio") { (source: String) -> Void in
+    AsyncFunction("setupAudio") { (source: String) -> Void in
       guard let directory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else {
         fatalError("Could not locate Documents directory")
       }
@@ -41,7 +41,11 @@ public class AudioModule: Module {
       if (player?.isPlaying == true) {
         player?.pause()
         stopTimer()
-      } else {
+      }
+    }
+
+    AsyncFunction("playAudio") { () -> Void in
+      if (player?.isPlaying == false) {
         player?.play()
         startTimer()
       }

@@ -20,7 +20,7 @@ class AudioModule : Module() {
 
         Events("onProgressUpdate")
 
-        Function("playAudio") { source: String ->
+        Function("setupAudio") { source: String ->
             val context = appContext.reactContext
                 ?: throw IllegalStateException("React context is unavailable")
 
@@ -45,6 +45,14 @@ class AudioModule : Module() {
                 currentPlayer.start()
                 startTimer()
             }
+        }
+
+        AsyncFunction("playAudio") {
+          val currentPlayer = player ?: return@AsyncFunction
+          if (!currentPlayer.isPlaying) {
+            currentPlayer.start()
+            startTimer()
+          }
         }
 
         AsyncFunction("seekAudio") { seconds: Double ->

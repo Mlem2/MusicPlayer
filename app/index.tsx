@@ -1,4 +1,4 @@
-import { Button, Text, View } from "react-native";
+import { Button, Text, TouchableOpacity, View } from "react-native";
 import { MusicMetadata, STORE_ID, useRow } from "./Store";
 import AudioModule from "../modules/audio-module/src/AudioModule";
 import { useState } from "react";
@@ -21,11 +21,15 @@ export default function Music() {
     }
   });
 
-  const handlePlayPress = () => {
+  const handleSelectPress = () => {
     progress.value = 0;
-    AudioModule.playAudio(song.file);
+    AudioModule.setupAudio(song.file);
     setPlaying(true);
-    console.log(song);
+  };
+
+  const handlePlayPress = () => {
+    setPlaying(true);
+    AudioModule.playAudio();
   };
 
   const handlePausePress = () => {
@@ -35,7 +39,7 @@ export default function Music() {
 
   return (
     <View>
-      <Text>"HELLOOOOO"</Text>
+      <TouchableOpacity onPress={handleSelectPress}><Text>{song.name}</Text></TouchableOpacity>
       {!playing ? <Button title="Play" onPress={handlePlayPress} /> : <Button title="Pause" onPress={handlePausePress} />}
       <Slider progress={progress}
             cache={cache}
