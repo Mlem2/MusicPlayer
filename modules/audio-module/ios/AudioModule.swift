@@ -9,7 +9,7 @@ public class AudioModule: Module {
   public func definition() -> ModuleDefinition {
     Name("AudioModule")
 
-    Events("onProgressUpdate")
+    Events("onProgressUpdate", "onPlaybackStateChange")
 
     AsyncFunction("setupAudio") { (source: String) -> Void in
       guard let directory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first else {
@@ -34,12 +34,14 @@ public class AudioModule: Module {
       player?.volume = 1.0
       player?.prepareToPlay()
       player?.play()
+      sendPlaybackStateChangeEvent()
       startTimer()
     }
 
     AsyncFunction("pauseAudio") { () -> Void in
       if (player?.isPlaying == true) {
         player?.pause()
+        sendPlaybackStateChangeEvent()
         stopTimer()
       }
     }
@@ -47,6 +49,7 @@ public class AudioModule: Module {
     AsyncFunction("playAudio") { () -> Void in
       if (player?.isPlaying == false) {
         player?.play()
+        sendPlaybackStateChangeEvent()
         startTimer()
       }
     }
@@ -62,7 +65,15 @@ public class AudioModule: Module {
         return player.currentTime
       }
 
-      return 0;
+      return 0
+    }
+
+    AsyncFunction("getAudioDuration") { () -> TimeInterval in
+      if let player {
+        return player.duration
+      }
+
+      return 0
     }
   }
 
@@ -88,5 +99,13 @@ public class AudioModule: Module {
       "currentTime": player.currentTime,
       "duration": player.duration
     ])
+  }
+
+  private func sendPlaybackStateChangeEvent() {
+    guard let player else { return }
+
+    sendEvent("onPlaybackStateChange", [
+      "playbackState": player.isPlaying
+    ]);
   }
 }

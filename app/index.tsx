@@ -1,4 +1,4 @@
-import { Button, Text, TouchableOpacity, View } from "react-native";
+import { Button, PermissionsAndroid, Platform, Text, TouchableOpacity, View } from "react-native";
 import { MusicMetadata, STORE_ID, useRow } from "./Store";
 import AudioModule from "../modules/audio-module/src/AudioModule";
 import { useState } from "react";
@@ -21,19 +21,37 @@ export default function Music() {
     }
   });
 
-  const handleSelectPress = () => {
+  useEventListener(AudioModule, 'onPlaybackStateChange', ({ playbackState }) => {
+    setPlaying(playbackState);
+  });
+
+  const ensureAudioPermission = async () => {
+    if (Platform.OS !== "android") {
+      return true;
+    }
+
+    const permission = Number(Platform.Version) >= 33
+      ? PermissionsAndroid.PERMISSIONS.READ_MEDIA_AUDIO
+      : PermissionsAndroid.PERMISSIONS.READ_EXTERNAL_STORAGE;
+    const result = await PermissionsAndroid.request(permission);
+    return result === PermissionsAndroid.RESULTS.GRANTED;
+  };
+
+  const handleSelectPress = async () => {
+    if (!(await ensureAudioPermission())) {
+      return;
+    }
+
     progress.value = 0;
     AudioModule.setupAudio(song.file);
     setPlaying(true);
   };
 
   const handlePlayPress = () => {
-    setPlaying(true);
     AudioModule.playAudio();
   };
 
   const handlePausePress = () => {
-    setPlaying(false);
     AudioModule.pauseAudio();
   }
 

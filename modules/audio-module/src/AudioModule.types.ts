@@ -4,6 +4,11 @@ export type ProgressUpdateEvent = {
   duration: number;
 };
 
+export type PlaybackStateChangeEvent = {
+  playbackState: boolean;
+}
+
 export type ExpoAudioModuleEvents = {
   onProgressUpdate: (event: ProgressUpdateEvent) => void;
+  onPlaybackStateChange: (event: PlaybackStateChangeEvent) => void;
 };

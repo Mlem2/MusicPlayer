@@ -2,6 +2,7 @@ package expo.modules.audiomodule
 
 import android.media.MediaPlayer
 import android.net.Uri
+import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import expo.modules.kotlin.modules.Module
@@ -18,7 +19,7 @@ class AudioModule : Module() {
     override fun definition() = ModuleDefinition {
         Name("AudioModule")
 
-        Events("onProgressUpdate")
+        Events("onProgressUpdate", "onPlaybackStateChange")
 
         Function("setupAudio") { source: String ->
             val context = appContext.reactContext
@@ -33,40 +34,47 @@ class AudioModule : Module() {
                 )
 
             player?.start()
+            sendPlaybackStateChangeEvent()
             startTimer()
         }
 
         AsyncFunction("pauseAudio") {
-            val currentPlayer = player ?: return@AsyncFunction
+            val currentPlayer = player ?: return@AsyncFunction null
             if (currentPlayer.isPlaying) {
                 currentPlayer.pause()
+                sendPlaybackStateChangeEvent()
                 stopTimer()
-            } else {
-                currentPlayer.start()
-                startTimer()
             }
+            return@AsyncFunction null
         }
 
         AsyncFunction("playAudio") {
-          val currentPlayer = player ?: return@AsyncFunction
+          val currentPlayer = player ?: return@AsyncFunction null
           if (!currentPlayer.isPlaying) {
             currentPlayer.start()
+            sendPlaybackStateChangeEvent()
             startTimer()
           }
+          return@AsyncFunction null
         }
 
         AsyncFunction("seekAudio") { seconds: Double ->
-            val currentPlayer = player ?: return@AsyncFunction
-            val durationMs = currentPlayer.duration.coerceAtLeast(0)
-            val positionMs = (seconds * 1000.0)
-                .coerceIn(0.0, durationMs.toDouble())
-                .toInt()
-            currentPlayer.seekTo(positionMs)
-            sendProgressEvent()
+          val currentPlayer = player ?: return@AsyncFunction null
+          val durationMs = currentPlayer.duration.coerceAtLeast(0)
+          val positionMs = (seconds * 1000.0)
+              .coerceIn(0.0, durationMs.toDouble())
+              .toInt()
+          currentPlayer.seekTo(positionMs)
+          sendProgressEvent()
+          return@AsyncFunction null
         }
 
         AsyncFunction("getAudioProgress") {
-            (player?.currentPosition ?: 0) / 1000.0
+          (player?.currentPosition ?: 0) / 1000.0
+        }
+
+        AsyncFunction("getAudioDuration") {
+          (player?.duration ?: 0) / 1000.0
         }
 
         OnDestroy {
@@ -77,18 +85,22 @@ class AudioModule : Module() {
     }
 
     private fun resolveUri(source: String): Uri {
-        if (
-            source.startsWith("content://") ||
-            source.startsWith("file://") ||
-            source.startsWith("http://") ||
-            source.startsWith("https://")
-        ) {
-            return Uri.parse(source)
-        }
-
         val context = appContext.reactContext
             ?: throw IllegalStateException("React context is unavailable")
-        return Uri.fromFile(File(context.filesDir, source))
+
+        val documentsDirectories = listOfNotNull(
+            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS),
+        )
+
+        val file = documentsDirectories
+            .map { File(it, source) }
+            .firstOrNull { it.exists() && it.canRead() }
+            ?: throw IllegalArgumentException(
+                "Unable to find \"$source\" in the Documents folder. Searched: " +
+                    documentsDirectories.joinToString { File(it, source).absolutePath }
+            )
+
+        return Uri.fromFile(file)
     }
 
     private fun startTimer() {
@@ -111,18 +123,27 @@ class AudioModule : Module() {
     }
 
     private fun sendProgressEvent() {
-        val currentPlayer = player ?: return
-        val duration = currentPlayer.duration
-        if (duration <= 0) {
-            return
-        }
+      val currentPlayer = player ?: return
+      val duration = currentPlayer.duration
+      if (duration <= 0) {
+          return
+      }
 
-        sendEvent(
-            "onProgressUpdate",
-            mapOf(
-                "currentTime" to currentPlayer.currentPosition / 1000.0,
-                "duration" to duration / 1000.0
-            )
-        )
+      sendEvent(
+          "onProgressUpdate",
+          mapOf(
+              "currentTime" to currentPlayer.currentPosition / 1000.0,
+              "duration" to duration / 1000.0
+          )
+      )
+    }
+
+    private fun sendPlaybackStateChangeEvent() {
+      sendEvent(
+          "onPlaybackStateChange",
+          mapOf(
+              "playbackState" to player?.isPlaying
+          )
+      )
     }
 }
