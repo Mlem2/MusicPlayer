@@ -1,3 +1,4 @@
+import "./global.css";
 import { StyleSheet } from "react-native";
 import RootLayout from "./app/_layout";
 import { SafeAreaProvider } from "react-native-safe-area-context";

@@ -9,11 +9,15 @@ export const createMusicStore = () =>
     {
       music: {
         "1": {
-          name: "Learn TinyBase",
-          artist: "",
+          name: "Aphotic",
+          artist: "Placeholder",
           file: "Aphotic.mp3",
         },
-        "2": { name: "Build an app", artist: "", file: "" },
+        "2": {
+          name: "Rasa",
+          artist: "Placeholder",
+          file: "Rasa.mp3",
+        },
       },
     },
     {},

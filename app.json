@@ -21,6 +21,7 @@
       "package": "com.anonymous.MyMusicPlayer"
     },
     "web": {
+      "bundler": "metro",
       "favicon": "./assets/favicon.png"
     },
     "plugins": [
