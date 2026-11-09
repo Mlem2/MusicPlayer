@@ -3,11 +3,10 @@ import {
   Platform,
   Text,
   TouchableOpacity,
-  View,
 } from "react-native";
 import { useRow } from "tinybase/ui-react";
 import { MusicMetadata, STORE_ID } from "../app/PlaceholderData";
-import AudioModule from "../modules/audio-module/src/AudioModule";
+import { usePlayerStore } from "../store/usePlayerStore";
 
 export default function RowDisplay({ rowId }: { rowId: string }) {
   const row = useRow("music", rowId, STORE_ID) as MusicMetadata;
@@ -30,7 +29,7 @@ export default function RowDisplay({ rowId }: { rowId: string }) {
       return;
     }
 
-    AudioModule.setupAudio(row.file);
+    usePlayerStore.getState().playTrack({ id: rowId, ...row });
   };
 
   return (
