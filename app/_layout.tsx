@@ -3,21 +3,32 @@ import { Provider } from "tinybase/ui-react";
 import { Store } from "./Store";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useAudioPlayerEvents } from "../hooks/useAudioPlayerEvents";
+import { SafeAreaView } from "react-native-safe-area-context";
+import { StatusBar } from "expo-status-bar";
+import colors from "../theme/colors";
 
 export default function RootLayout() {
   useAudioPlayerEvents();
 
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
+    <GestureHandlerRootView
+      style={{ flex: 1, backgroundColor: colors.fadedCharcoal }}
+    >
       <Provider>
         <Store />
-        <Stack
-          screenOptions={{
-            headerTitleAlign: "center",
-          }}
+        <SafeAreaView
+          style={{ flex: 1, backgroundColor: colors.fadedCharcoal }}
         >
-          <Stack.Screen name="index" />
-        </Stack>
+          <StatusBar style="light" />
+          <Stack
+            screenOptions={{
+              headerTitleAlign: "center",
+              contentStyle: { backgroundColor: colors.fadedCharcoal },
+            }}
+          >
+            <Stack.Screen name="index" options={{ headerShown: false }} />
+          </Stack>
+        </SafeAreaView>
       </Provider>
     </GestureHandlerRootView>
   );

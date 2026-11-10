@@ -29,8 +29,14 @@ export const usePlayerStore = create<PlayerState>()((set, get) => ({
   duration: 0,
 
   playTrack: (track) => {
-    set({ currentTrack: track, isPlaying: true, progress: 0, duration: 0 });
+    set({
+      currentTrack: track,
+      isPlaying: true,
+      progress: 0,
+      duration: 0,
+    });
     AudioModule.setupAudio(track.file);
+    set({ duration: AudioModule.getAudioDuration() });
   },
 
   play: () => {
@@ -58,9 +64,9 @@ export const usePlayerStore = create<PlayerState>()((set, get) => ({
     set({ isPlaying });
   },
 
-  setProgress: (position, duration) => {
+  setProgress: (progress, duration) => {
     set((state) => ({
-      position,
+      progress,
       duration: duration > 0 ? duration : state.duration,
     }));
   },

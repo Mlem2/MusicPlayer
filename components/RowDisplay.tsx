@@ -1,15 +1,15 @@
-import {
-  PermissionsAndroid,
-  Platform,
-  Text,
-  TouchableOpacity,
-} from "react-native";
+import { PermissionsAndroid, Platform, Pressable, View } from "react-native";
 import { useRow } from "tinybase/ui-react";
+import { AntDesign } from "@react-native-vector-icons/ant-design";
 import { MusicMetadata, STORE_ID } from "../app/PlaceholderData";
-import { usePlayerStore } from "../store/usePlayerStore";
+import { usePlayerStore } from "../stateStore/usePlayerStore";
+import { Text } from "./ui/Text";
+import colors from "../theme/colors";
 
 export default function RowDisplay({ rowId }: { rowId: string }) {
   const row = useRow("music", rowId, STORE_ID) as MusicMetadata;
+  const isCurrent = usePlayerStore((state) => state.currentTrack?.id === rowId);
+  const isPlaying = usePlayerStore((state) => state.isPlaying);
 
   const ensureAudioPermission = async () => {
     if (Platform.OS !== "android") {
@@ -33,9 +33,33 @@ export default function RowDisplay({ rowId }: { rowId: string }) {
   };
 
   return (
-    <TouchableOpacity onPress={handleSelectPress}>
-      <Text>{row.name}</Text>
-      <Text>{row.artist}</Text>
-    </TouchableOpacity>
+    <Pressable
+      onPress={handleSelectPress}
+      accessibilityRole="button"
+      className={`flex-row items-center justify-between px-4 py-3 active:bg-overcastSteel ${
+        isCurrent ? "bg-overcastSteel/60" : ""
+      }`}
+    >
+      <View className="flex-1 pr-4">
+        <Text
+          numberOfLines={1}
+          className={
+            isCurrent
+              ? "font-semibold text-smudgedAmber"
+              : "font-semibold"
+          }
+        >
+          {row.name}
+        </Text>
+        <Text variant="caption" numberOfLines={1} className="mt-0.5">
+          {row.artist}
+        </Text>
+      </View>
+      <AntDesign
+        name={isCurrent && isPlaying ? "pause" : "caret-right"}
+        size={18}
+        color={isCurrent ? colors.smudgedAmber : colors.washedBone}
+      />
+    </Pressable>
   );
 }
