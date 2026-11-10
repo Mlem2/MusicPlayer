@@ -5,7 +5,7 @@ import { useSharedValue } from "react-native-reanimated";
 import { ProgressSlider } from "./ui/ProgressSlider";
 import { IconButton } from "./ui/IconButton";
 import { Surface } from "./ui/Surface";
-import { Text } from "./ui/Text";
+import { SSubtitle, STitle } from "./ui/Text";
 import { Artwork } from "./ui/Artwork";
 
 export default function MiniPlayer() {
@@ -38,12 +38,12 @@ export default function MiniPlayer() {
       <View className="mt-3 flex-row items-center">
         <Artwork size={56} />
         <View className="ml-3 flex-1 pr-3">
-          <Text numberOfLines={1} className="text-base font-bold">
+          <STitle numberOfLines={1} className="text-base font-bold">
             {currentTrack?.name ?? "Nothing playing"}
-          </Text>
-          <Text variant="subtitle" numberOfLines={1} className="mt-0.5">
+          </STitle>
+          <SSubtitle numberOfLines={1} className="mt-0.5">
             {currentTrack?.artist ?? "Select a track"}
-          </Text>
+          </SSubtitle>
         </View>
         <View className="flex-row items-center gap-2">
           <IconButton name="step-backward" size={26} />

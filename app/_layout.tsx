@@ -27,6 +27,14 @@ export default function RootLayout() {
             }}
           >
             <Stack.Screen name="index" options={{ headerShown: false }} />
+            <Stack.Screen
+              name="MainPlayer"
+              options={{
+                headerBackButtonDisplayMode: "minimal",
+                headerStyle: { backgroundColor: colors.fadedCharcoal },
+                headerTintColor: colors.washedBone,
+              }}
+            />
           </Stack>
         </SafeAreaView>
       </Provider>

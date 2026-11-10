@@ -3,10 +3,14 @@ import { useRow } from "tinybase/ui-react";
 import { AntDesign } from "@react-native-vector-icons/ant-design";
 import { MusicMetadata, STORE_ID } from "../app/PlaceholderData";
 import { usePlayerStore } from "../stateStore/usePlayerStore";
-import { Text } from "./ui/Text";
+import { XSSubtitle, XSTitle } from "./ui/Text";
 import colors from "../theme/colors";
+import { Artwork } from "./ui/Artwork";
+import { useRouter } from "expo-router";
+import MiniPlayer from "./MiniPlayer";
 
 export default function RowDisplay({ rowId }: { rowId: string }) {
+  const router = useRouter();
   const row = useRow("music", rowId, STORE_ID) as MusicMetadata;
   const isCurrent = usePlayerStore((state) => state.currentTrack?.id === rowId);
   const isPlaying = usePlayerStore((state) => state.isPlaying);
@@ -29,6 +33,7 @@ export default function RowDisplay({ rowId }: { rowId: string }) {
       return;
     }
 
+    router.navigate(`/MainPlayer`);
     usePlayerStore.getState().playTrack({ id: rowId, ...row });
   };
 
@@ -40,20 +45,19 @@ export default function RowDisplay({ rowId }: { rowId: string }) {
         isCurrent ? "bg-overcastSteel/60" : ""
       }`}
     >
+      <Artwork size={40} className="mr-2" />
       <View className="flex-1 pr-4">
-        <Text
+        <XSTitle
           numberOfLines={1}
           className={
-            isCurrent
-              ? "font-semibold text-smudgedAmber"
-              : "font-semibold"
+            isCurrent ? "font-semibold text-smudgedAmber" : "font-semibold"
           }
         >
           {row.name}
-        </Text>
-        <Text variant="caption" numberOfLines={1} className="mt-0.5">
+        </XSTitle>
+        <XSSubtitle numberOfLines={1} className="mt-0.5">
           {row.artist}
-        </Text>
+        </XSSubtitle>
       </View>
       <AntDesign
         name={isCurrent && isPlaying ? "pause" : "caret-right"}

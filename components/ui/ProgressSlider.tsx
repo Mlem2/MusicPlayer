@@ -1,5 +1,5 @@
 import type { ComponentProps } from "react";
-import { Slider } from "../Slider";
+import { Slider } from "./Slider";
 import colors from "../../theme/colors";
 
 type ProgressSliderProps = ComponentProps<typeof Slider>;
