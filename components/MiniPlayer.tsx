@@ -7,6 +7,7 @@ import { IconButton } from "./ui/IconButton";
 import { Surface } from "./ui/Surface";
 import { SSubtitle, STitle } from "./ui/Text";
 import { Artwork } from "./ui/Artwork";
+import NextButton from "./ui/NextButton";
 
 export default function MiniPlayer() {
   const currentTrack = usePlayerStore((state) => state.currentTrack);
@@ -28,14 +29,14 @@ export default function MiniPlayer() {
   );
 
   return (
-    <Surface className="rounded-t-2xl border-t border-washedBone/10 px-4 pb-4 pt-3">
+    <Surface className="border-t border-washedBone/10 pb-3">
       <ProgressSlider
         progress={progress}
         cache={cache}
         minimumValue={minimumValue}
         maximumValue={duration}
       />
-      <View className="mt-3 flex-row items-center">
+      <View className="mt-3 flex-row items-center px-4">
         <Artwork size={56} />
         <View className="ml-3 flex-1 pr-3">
           <STitle numberOfLines={1} className="text-base font-bold">
@@ -53,7 +54,7 @@ export default function MiniPlayer() {
             variant="filled"
             onPress={() => usePlayerStore.getState().togglePlayPause()}
           />
-          <IconButton name="step-forward" size={26} />
+          <NextButton />
         </View>
       </View>
     </Surface>

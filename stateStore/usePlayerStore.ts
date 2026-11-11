@@ -1,5 +1,7 @@
 import { create } from "zustand";
 import AudioModule from "../modules/audio-module/src/AudioModule";
+import { use } from "react";
+import { useQueueStore } from "./useQueueStore";
 
 export type PlayerTrack = {
   id: string;

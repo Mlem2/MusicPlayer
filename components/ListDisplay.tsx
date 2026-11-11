@@ -1,16 +1,15 @@
-import { useRowIds } from "tinybase/ui-react";
-import { STORE_ID } from "../app/PlaceholderData";
 import { FlatList } from "react-native";
 import RowDisplay from "./RowDisplay";
 import { Divider } from "./ui/Divider";
+import { useQueueStore } from "../stateStore/useQueueStore";
 
 export default function ListDisplay() {
-  const rowIds = useRowIds("music", STORE_ID);
+  const queue = useQueueStore((state) => state.queue);
 
   return (
     <FlatList
       className="flex-1"
-      data={rowIds}
+      data={queue}
       keyExtractor={(item) => item}
       renderItem={({ item }) => <RowDisplay rowId={item} />}
       ItemSeparatorComponent={Divider}

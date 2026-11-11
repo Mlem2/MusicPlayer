@@ -19,6 +19,7 @@ export function ProgressSlider({
       }}
       renderThumb={() => null}
       disableTapEvent
+      disableTrackPress
       {...props}
     />
   );

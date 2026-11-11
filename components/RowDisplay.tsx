@@ -7,7 +7,6 @@ import { XSSubtitle, XSTitle } from "./ui/Text";
 import colors from "../theme/colors";
 import { Artwork } from "./ui/Artwork";
 import { useRouter } from "expo-router";
-import MiniPlayer from "./MiniPlayer";
 
 export default function RowDisplay({ rowId }: { rowId: string }) {
   const router = useRouter();
@@ -34,7 +33,9 @@ export default function RowDisplay({ rowId }: { rowId: string }) {
     }
 
     router.navigate(`/MainPlayer`);
-    usePlayerStore.getState().playTrack({ id: rowId, ...row });
+    if (!isCurrent) {
+      usePlayerStore.getState().playTrack({ id: rowId, ...row });
+    }
   };
 
   return (

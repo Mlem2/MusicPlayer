@@ -1,4 +1,4 @@
-import { Text, View } from "react-native";
+import { View } from "react-native";
 import { Artwork } from "../components/ui/Artwork";
 import { Subtitle, Title } from "../components/ui/Text";
 import { usePlayerStore } from "../stateStore/usePlayerStore";
