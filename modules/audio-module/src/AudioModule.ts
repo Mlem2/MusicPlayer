@@ -1,8 +1,14 @@
 import { NativeModule, requireNativeModule } from "expo";
-import { ProgressUpdateEvent ,ExpoAudioModuleEvents, PlaybackStateChangeEvent } from "./AudioModule.types";
+import {
+  ProgressUpdateEvent,
+  ExpoAudioModuleEvents,
+  PlaybackStateChangeEvent,
+  TrackChangeEvent,
+  TrackMetadata,
+} from "./AudioModule.types";
 
 declare class AudioModule extends NativeModule<ExpoAudioModuleEvents> {
-  setupAudio: (source: String) => void;
+  setupAudio: (source: string, metadata: TrackMetadata) => void;
   playAudio: () => void;
   pauseAudio: () => void;
   seekAudio: (seconds: number) => void;
@@ -11,4 +17,9 @@ declare class AudioModule extends NativeModule<ExpoAudioModuleEvents> {
 }
 
 export default requireNativeModule<AudioModule>("AudioModule");
-export { ProgressUpdateEvent, PlaybackStateChangeEvent };
+export {
+  ProgressUpdateEvent,
+  PlaybackStateChangeEvent,
+  TrackChangeEvent,
+  TrackMetadata,
+};

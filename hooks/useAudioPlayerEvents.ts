@@ -1,8 +1,18 @@
 import { useEventListener } from "expo";
 import AudioModule from "../modules/audio-module/src/AudioModule";
 import { usePlayerStore } from "../stateStore/usePlayerStore";
+import { useQueueStore } from "../stateStore/useQueueStore";
+import { musicStore, MusicMetadata } from "../app/Store";
 
 export function useAudioPlayerEvents() {
+  useEventListener(
+    AudioModule,
+    "onTrackChange",
+    ({ name, artist, duration }) => {
+      usePlayerStore.getState().setTrackFromEvent(name, artist, duration);
+    },
+  );
+
   useEventListener(
     AudioModule,
     "onProgressUpdate",
@@ -18,4 +28,18 @@ export function useAudioPlayerEvents() {
       usePlayerStore.getState().setPlaybackState(playbackState);
     },
   );
+
+  useEventListener(AudioModule, "onTrackFinish", () => {
+    const nextTrackId = useQueueStore.getState().getNextTrack();
+    if (!nextTrackId) return;
+
+    const row = musicStore.getRow("music", nextTrackId) as
+      MusicMetadata | undefined;
+    if (row?.file) {
+      usePlayerStore.getState().playTrack({
+        id: nextTrackId,
+        ...row,
+      });
+    }
+  });
 }

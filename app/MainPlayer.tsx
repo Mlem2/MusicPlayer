@@ -5,12 +5,13 @@ import { usePlayerStore } from "../stateStore/usePlayerStore";
 import MainPlayerSlider from "../components/ui/MainPlayerSlider";
 import { useSharedValue } from "react-native-reanimated";
 import { useEffect } from "react";
-import { IconButton } from "../components/ui/IconButton";
+import PreviousButton from "../components/ui/PreviousButton";
+import PauseButton from "../components/ui/PauseButton";
+import NextButton from "../components/ui/NextButton";
 
 export default function MainPlayer() {
   const title = usePlayerStore((state) => state.currentTrack?.name);
   const artist = usePlayerStore((state) => state.currentTrack?.artist);
-  const isPlaying = usePlayerStore((state) => state.isPlaying);
   const duration = useSharedValue(1);
   const progress = useSharedValue(0);
   const minimumValue = useSharedValue(0);
@@ -50,14 +51,9 @@ export default function MainPlayer() {
         />
       </View>
       <View className="flex-row items-center gap-2 m-auto">
-        <IconButton name="step-backward" size={64} />
-        <IconButton
-          name={isPlaying ? "pause" : "caret-right"}
-          size={40}
-          variant="filled"
-          onPress={() => usePlayerStore.getState().togglePlayPause()}
-        />
-        <IconButton name="step-forward" size={64} />
+        <PreviousButton size={64} />
+        <PauseButton size={40} />
+        <NextButton size={64} />
       </View>
     </>
   );
