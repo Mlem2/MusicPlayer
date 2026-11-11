@@ -26,16 +26,22 @@ export function IconButton({
   color,
   variant = "ghost",
   className,
+  disabled,
   ...props
 }: IconButtonProps) {
   return (
     <Pressable
       accessibilityRole="button"
       hitSlop={8}
-      className={`items-center justify-center ${variantClasses[variant]} ${className ?? ""}`}
+      disabled={disabled}
+      className={`items-center justify-center ${variantClasses[variant]} ${disabled ? "opacity-40" : ""} ${className ?? ""}`}
       {...props}
     >
-      <AntDesign name={name} size={size} color={color ?? variantColors[variant]} />
+      <AntDesign
+        name={name}
+        size={size}
+        color={color ?? variantColors[variant]}
+      />
     </Pressable>
   );
 }

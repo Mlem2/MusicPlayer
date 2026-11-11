@@ -19,8 +19,10 @@ export {
   useSortedRowIds,
 };
 
+export const musicStore = createMusicStore();
+
 export const Store = ({ onReady }: { onReady?: () => void }) => {
-  const store = useCreateMergeableStore(() => createMusicStore());
+  const store = useCreateMergeableStore(() => musicStore);
 
   useProvideStore(STORE_ID, store);
 

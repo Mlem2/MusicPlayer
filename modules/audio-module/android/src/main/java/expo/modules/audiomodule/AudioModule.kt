@@ -7,33 +7,57 @@ import android.os.Handler
 import android.os.Looper
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
+import expo.modules.kotlin.records.Field
+import expo.modules.kotlin.records.Record
 import java.io.File
 import kotlin.IllegalArgumentException
 import kotlin.IllegalStateException
 
+class TrackMetadata : Record {
+    @Field
+    val name: String = ""
+
+    @Field
+    val artist: String = ""
+}
+
 class AudioModule : Module() {
     private var player: MediaPlayer? = null
+    private var currentTrackName: String = ""
+    private var currentTrackArtist: String = ""
     private val handler = Handler(Looper.getMainLooper())
     private var progressRunnable: Runnable? = null
 
     override fun definition() = ModuleDefinition {
         Name("AudioModule")
 
-        Events("onProgressUpdate", "onPlaybackStateChange")
+        Events("onProgressUpdate", "onPlaybackStateChange", "onTrackChange", "onTrackFinish")
 
-        Function("setupAudio") { source: String ->
+        Function("setupAudio") { source: String, metadata: TrackMetadata ->
             val context = appContext.reactContext
                 ?: throw IllegalStateException("React context is unavailable")
 
+            stopTimer()
+            player?.setOnCompletionListener(null)
             player?.release()
             player = null
+
+            currentTrackName = metadata.name
+            currentTrackArtist = metadata.artist
 
             player = MediaPlayer.create(context, resolveUri(source))
                 ?: throw IllegalArgumentException(
                     "Unable to create MediaPlayer for URI: $source"
                 )
 
+            player?.setOnCompletionListener {
+                stopTimer()
+                sendPlaybackStateChangeEvent()
+                sendTrackFinishEvent()
+            }
+
             player?.start()
+            sendTrackChangeEvent()
             sendPlaybackStateChangeEvent()
             startTimer()
         }
@@ -145,5 +169,22 @@ class AudioModule : Module() {
               "playbackState" to player?.isPlaying
           )
       )
+    }
+
+    private fun sendTrackChangeEvent() {
+      val currentPlayer = player ?: return
+      val duration = currentPlayer.duration.coerceAtLeast(0) / 1000.0
+      sendEvent(
+          "onTrackChange",
+          mapOf(
+              "name" to currentTrackName,
+              "artist" to currentTrackArtist,
+              "duration" to duration
+          )
+      )
+    }
+
+    private fun sendTrackFinishEvent() {
+      sendEvent("onTrackFinish", emptyMap<String, Any?>())
     }
 }

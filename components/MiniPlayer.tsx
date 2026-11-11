@@ -3,15 +3,15 @@ import { useEffect } from "react";
 import { usePlayerStore } from "../stateStore/usePlayerStore";
 import { useSharedValue } from "react-native-reanimated";
 import { ProgressSlider } from "./ui/ProgressSlider";
-import { IconButton } from "./ui/IconButton";
 import { Surface } from "./ui/Surface";
 import { SSubtitle, STitle } from "./ui/Text";
 import { Artwork } from "./ui/Artwork";
 import NextButton from "./ui/NextButton";
+import PreviousButton from "./ui/PreviousButton";
+import PauseButton from "./ui/PauseButton";
 
 export default function MiniPlayer() {
   const currentTrack = usePlayerStore((state) => state.currentTrack);
-  const isPlaying = usePlayerStore((state) => state.isPlaying);
   const duration = useSharedValue(0);
   const progress = useSharedValue(0);
   const minimumValue = useSharedValue(0);
@@ -47,14 +47,9 @@ export default function MiniPlayer() {
           </SSubtitle>
         </View>
         <View className="flex-row items-center gap-2">
-          <IconButton name="step-backward" size={26} />
-          <IconButton
-            name={isPlaying ? "pause" : "caret-right"}
-            size={22}
-            variant="filled"
-            onPress={() => usePlayerStore.getState().togglePlayPause()}
-          />
-          <NextButton />
+          <PreviousButton size={26} />
+          <PauseButton size={22} />
+          <NextButton size={26} />
         </View>
       </View>
     </Surface>

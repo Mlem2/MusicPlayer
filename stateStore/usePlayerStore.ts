@@ -1,6 +1,5 @@
 import { create } from "zustand";
 import AudioModule from "../modules/audio-module/src/AudioModule";
-import { use } from "react";
 import { useQueueStore } from "./useQueueStore";
 
 export type PlayerTrack = {
@@ -10,8 +9,15 @@ export type PlayerTrack = {
   file: string;
 };
 
+export type ActiveTrack = {
+  id: string;
+  name: string;
+  artist: string;
+};
+
 type PlayerState = {
-  currentTrack: PlayerTrack | null;
+  currentTrack: ActiveTrack | null;
+  pendingTrackId: string | null;
   isPlaying: boolean;
   progress: number;
   duration: number;
@@ -20,25 +26,24 @@ type PlayerState = {
   pause: () => void;
   togglePlayPause: () => void;
   seek: (seconds: number) => void;
+  setTrackFromEvent: (name: string, artist: string, duration: number) => void;
   setPlaybackState: (isPlaying: boolean) => void;
   setProgress: (position: number, duration: number) => void;
 };
 
 export const usePlayerStore = create<PlayerState>()((set, get) => ({
   currentTrack: null,
+  pendingTrackId: null,
   isPlaying: false,
   progress: 0,
   duration: 0,
 
   playTrack: (track) => {
-    set({
-      currentTrack: track,
-      isPlaying: true,
-      progress: 0,
-      duration: 0,
+    set({ pendingTrackId: track.id });
+    AudioModule.setupAudio(track.file, {
+      name: track.name,
+      artist: track.artist,
     });
-    AudioModule.setupAudio(track.file);
-    set({ duration: AudioModule.getAudioDuration() });
   },
 
   play: () => {
@@ -60,6 +65,20 @@ export const usePlayerStore = create<PlayerState>()((set, get) => ({
   seek: (seconds) => {
     set({ progress: seconds });
     AudioModule.seekAudio(seconds);
+  },
+
+  setTrackFromEvent: (name, artist, duration) => {
+    const trackId =
+      get().pendingTrackId ?? useQueueStore.getState().getCurrentTrack() ?? "";
+    if (trackId) {
+      useQueueStore.getState().setCurrentTrackById(trackId);
+    }
+    set({
+      currentTrack: { id: trackId, name, artist },
+      pendingTrackId: null,
+      progress: 0,
+      duration,
+    });
   },
 
   setPlaybackState: (isPlaying) => {
