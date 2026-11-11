@@ -48,4 +48,3 @@ modules/audio-module/android/local.properties
 # .idea
 modules/audio-module/android/.idea/
 modules/.idea/
-nativewind-env.d.ts
