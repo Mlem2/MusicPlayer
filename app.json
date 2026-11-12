@@ -8,7 +8,10 @@
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.anonymous.MyMusicPlayer"
+      "bundleIdentifier": "com.anonymous.MyMusicPlayer",
+      "infoPlist": {
+        "NSLocalNetworkUsageDescription": "This app requires local network access to discover devices and connect to local services."
+      }
     },
     "android": {
       "adaptiveIcon": {

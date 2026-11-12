@@ -5,7 +5,7 @@ import colors from "../../theme/colors";
 type ProgressSliderProps = ComponentProps<typeof Slider>;
 
 export function ProgressSlider({
-  className = "h-1",
+  className = "h-[2px]",
   theme,
   ...props
 }: ProgressSliderProps) {
