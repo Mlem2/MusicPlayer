@@ -1,11 +1,12 @@
 import { create } from "zustand";
-import AudioModule from "../modules/audio-module/src/AudioModule";
+import AudioModule from "../../modules/audio-module/src/AudioModule";
+import { resolveTrackUri } from "../lib/musicStore";
 import { useQueueStore } from "./useQueueStore";
 
 export type PlayerTrack = {
   id: string;
   name: string;
-  artist: string;
+  artist?: string;
   file: string;
 };
 
@@ -40,9 +41,9 @@ export const usePlayerStore = create<PlayerState>()((set, get) => ({
 
   playTrack: (track) => {
     set({ pendingTrackId: track.id });
-    AudioModule.setupAudio(track.file, {
+    AudioModule.setupAudio(resolveTrackUri(track.file), {
       name: track.name,
-      artist: track.artist,
+      artist: track.artist ?? "",
     });
   },
 

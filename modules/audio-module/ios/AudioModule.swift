@@ -31,13 +31,21 @@ public class AudioModule: Module {
     Events("onProgressUpdate", "onPlaybackStateChange", "onTrackChange", "onTrackFinish")
 
     AsyncFunction("setupAudio") { (source: String, metadata: TrackMetadata) -> Void in
-      guard
-        let directory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
-      else {
-        fatalError("Could not locate Documents directory")
-      }
+      let url: URL
+      if let fileURL = URL(string: source), fileURL.isFileURL {
+        url = fileURL
+      } else if source.hasPrefix("/") {
+        url = URL(fileURLWithPath: source)
+      } else {
+        guard
+          let directory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
+        else {
+          print("AudioModule: could not locate Documents directory")
+          return
+        }
 
-      let url = directory.appendingPathComponent(source)
+        url = directory.appendingPathComponent(source)
+      }
 
       do {
         let session = AVAudioSession.sharedInstance()

@@ -1,7 +1,7 @@
 import { useQueueStore } from "../../stateStore/useQueueStore";
 import { IconButton } from "./IconButton";
 import { useRow } from "tinybase/ui-react";
-import { MusicMetadata, STORE_ID } from "../../app/PlaceholderData";
+import { MusicMetadata, STORE_ID } from "../../lib/musicStore";
 import { usePlayerStore } from "../../stateStore/usePlayerStore";
 
 type NextButtonProps = {
@@ -24,7 +24,7 @@ export default function NextButton({ size = 26 }: NextButtonProps) {
   const isDisabled = !nextTrackId || !row?.file;
 
   const handlePress = () => {
-    if (!nextTrackId || !row?.file || !row.name || !row.artist) return;
+    if (!nextTrackId || !row?.file || !row.name) return;
 
     usePlayerStore.getState().playTrack({
       id: nextTrackId,

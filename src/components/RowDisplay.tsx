@@ -1,7 +1,7 @@
-import { PermissionsAndroid, Platform, Pressable, View } from "react-native";
+import { Pressable, View } from "react-native";
 import { useRow } from "tinybase/ui-react";
 import { AntDesign } from "@react-native-vector-icons/ant-design";
-import { MusicMetadata, STORE_ID } from "../app/PlaceholderData";
+import { MusicMetadata, STORE_ID } from "../lib/musicStore";
 import { usePlayerStore } from "../stateStore/usePlayerStore";
 import { XSSubtitle, XSTitle } from "./ui/Text";
 import colors from "../theme/colors";
@@ -10,25 +10,12 @@ import { useRouter } from "expo-router";
 
 export default function RowDisplay({ rowId }: { rowId: string }) {
   const router = useRouter();
-  const row = useRow("music", rowId, STORE_ID) as MusicMetadata;
+  const row = useRow("music", rowId, STORE_ID) as MusicMetadata | undefined;
   const isCurrent = usePlayerStore((state) => state.currentTrack?.id === rowId);
   const isPlaying = usePlayerStore((state) => state.isPlaying);
 
-  const ensureAudioPermission = async () => {
-    if (Platform.OS !== "android") {
-      return true;
-    }
-
-    const permission =
-      Number(Platform.Version) >= 33
-        ? PermissionsAndroid.PERMISSIONS.READ_MEDIA_AUDIO
-        : PermissionsAndroid.PERMISSIONS.READ_EXTERNAL_STORAGE;
-    const result = await PermissionsAndroid.request(permission);
-    return result === PermissionsAndroid.RESULTS.GRANTED;
-  };
-
-  const handleSelectPress = async () => {
-    if (!(await ensureAudioPermission())) {
+  const handleSelectPress = () => {
+    if (!row?.file) {
       return;
     }
 
@@ -54,11 +41,13 @@ export default function RowDisplay({ rowId }: { rowId: string }) {
             isCurrent ? "font-semibold text-smudgedAmber" : "font-semibold"
           }
         >
-          {row.name}
+          {row?.name}
         </XSTitle>
-        <XSSubtitle numberOfLines={1} className="mt-0.5">
-          {row.artist}
-        </XSSubtitle>
+        {row?.artist ? (
+          <XSSubtitle numberOfLines={1} className="mt-0.5">
+            {row.artist}
+          </XSSubtitle>
+        ) : null}
       </View>
       <AntDesign
         name={isCurrent && isPlaying ? "pause" : "caret-right"}

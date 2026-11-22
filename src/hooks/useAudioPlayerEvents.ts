@@ -1,8 +1,8 @@
 import { useEventListener } from "expo";
-import AudioModule from "../modules/audio-module/src/AudioModule";
+import AudioModule from "../../modules/audio-module/src/AudioModule";
 import { usePlayerStore } from "../stateStore/usePlayerStore";
 import { useQueueStore } from "../stateStore/useQueueStore";
-import { musicStore, MusicMetadata } from "../app/Store";
+import { musicStore, MusicMetadata } from "../lib/musicStore";
 
 export function useAudioPlayerEvents() {
   useEventListener(

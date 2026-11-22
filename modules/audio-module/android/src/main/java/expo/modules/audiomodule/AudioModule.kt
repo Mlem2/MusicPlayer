@@ -109,8 +109,13 @@ class AudioModule : Module() {
     }
 
     private fun resolveUri(source: String): Uri {
-        val context = appContext.reactContext
-            ?: throw IllegalStateException("React context is unavailable")
+        if (source.startsWith("file://")) {
+            return Uri.parse(source)
+        }
+
+        if (source.startsWith("/")) {
+            return Uri.fromFile(File(source))
+        }
 
         val documentsDirectories = listOfNotNull(
             Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS),
