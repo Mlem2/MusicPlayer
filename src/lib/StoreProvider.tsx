@@ -9,7 +9,7 @@ export const Store = () => {
 
   useEffect(() => {
     void initMusicStore();
-  }, []);
+  });
 
   return null;
 };
