@@ -40,10 +40,10 @@ export default function MiniPlayer() {
         <Artwork size={56} />
         <View className="ml-3 flex-1 pr-3">
           <STitle numberOfLines={1} className="text-base font-bold">
-            {currentTrack?.name ?? "Nothing playing"}
+            {currentTrack?.Title ?? "Nothing playing"}
           </STitle>
           <SSubtitle numberOfLines={1} className="mt-0.5">
-            {currentTrack?.artist ?? "Select a track"}
+            {currentTrack?.Artist ?? "Select a track"}
           </SSubtitle>
         </View>
         <View className="flex-row items-center gap-2">

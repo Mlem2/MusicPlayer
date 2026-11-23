@@ -24,12 +24,12 @@ export default function NextButton({ size = 26 }: NextButtonProps) {
   const isDisabled = !nextTrackId || !row?.file;
 
   const handlePress = () => {
-    if (!nextTrackId || !row?.file || !row.name) return;
+    if (!nextTrackId || !row?.file || !row.Title) return;
 
     usePlayerStore.getState().playTrack({
       id: nextTrackId,
-      name: row.name,
-      artist: row.artist,
+      Title: row.Title,
+      Artist: row.Artist,
       file: row.file,
     });
   };

@@ -2,7 +2,14 @@ import { createStore } from "tinybase";
 import { createReactNativeMmkvPersister } from "tinybase/persisters/persister-react-native-mmkv";
 import { createMMKV } from "react-native-mmkv";
 import { File, Paths } from "expo-file-system";
-export type MusicMetadata = { name: string; artist?: string; file: string };
+
+export type MusicMetadata = {
+  Title: string;
+  Artist?: string;
+  AlbumName?: string;
+  Artwork?: string;
+  file: string;
+};
 
 export const STORE_ID = "music";
 export const TABLE_ID = "music";

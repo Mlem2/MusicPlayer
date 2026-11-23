@@ -38,11 +38,11 @@ export default function PreviousButton({ size = 26 }: PreviousButtonProps) {
       return;
     }
 
-    if (prevTrackId && row?.file && row.name) {
+    if (prevTrackId && row?.file && row.Title) {
       playTrack({
         id: prevTrackId,
-        name: row.name,
-        artist: row.artist,
+        Title: row.Title,
+        Artist: row.Artist,
         file: row.file,
       });
     }

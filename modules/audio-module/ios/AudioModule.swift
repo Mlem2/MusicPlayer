@@ -38,7 +38,8 @@ public class AudioModule: Module {
         url = URL(fileURLWithPath: source)
       } else {
         guard
-          let directory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
+          let directory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)
+            .first
         else {
           print("AudioModule: could not locate Documents directory")
           return

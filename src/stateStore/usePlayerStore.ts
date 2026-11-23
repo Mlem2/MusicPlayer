@@ -5,15 +5,17 @@ import { useQueueStore } from "./useQueueStore";
 
 export type PlayerTrack = {
   id: string;
-  name: string;
-  artist?: string;
+  Title: string;
+  Artist?: string;
+  AlbumName?: string;
+  Artwork?: string;
   file: string;
 };
 
 export type ActiveTrack = {
   id: string;
-  name: string;
-  artist: string;
+  Title: string;
+  Artist: string;
 };
 
 type PlayerState = {
@@ -42,8 +44,8 @@ export const usePlayerStore = create<PlayerState>()((set, get) => ({
   playTrack: (track) => {
     set({ pendingTrackId: track.id });
     AudioModule.setupAudio(resolveTrackUri(track.file), {
-      name: track.name,
-      artist: track.artist ?? "",
+      name: track.Title,
+      artist: track.Artist ?? "",
     });
   },
 
@@ -75,7 +77,7 @@ export const usePlayerStore = create<PlayerState>()((set, get) => ({
       useQueueStore.getState().setCurrentTrackById(trackId);
     }
     set({
-      currentTrack: { id: trackId, name, artist },
+      currentTrack: { id: trackId, Title: name, Artist: artist },
       pendingTrackId: null,
       progress: 0,
       duration,

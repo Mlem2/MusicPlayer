@@ -10,8 +10,8 @@ import PauseButton from "../components/ui/PauseButton";
 import NextButton from "../components/ui/NextButton";
 
 export default function MainPlayer() {
-  const title = usePlayerStore((state) => state.currentTrack?.name);
-  const artist = usePlayerStore((state) => state.currentTrack?.artist);
+  const title = usePlayerStore((state) => state.currentTrack?.Title);
+  const artist = usePlayerStore((state) => state.currentTrack?.Artist);
   const duration = useSharedValue(1);
   const progress = useSharedValue(0);
   const minimumValue = useSharedValue(0);

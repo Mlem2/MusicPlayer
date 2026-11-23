@@ -41,11 +41,11 @@ export default function RowDisplay({ rowId }: { rowId: string }) {
             isCurrent ? "font-semibold text-smudgedAmber" : "font-semibold"
           }
         >
-          {row?.name}
+          {row?.Title}
         </XSTitle>
-        {row?.artist ? (
+        {row?.Artist ? (
           <XSSubtitle numberOfLines={1} className="mt-0.5">
-            {row.artist}
+            {row.Artist}
           </XSSubtitle>
         ) : null}
       </View>
