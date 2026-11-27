@@ -33,7 +33,7 @@ export default function RowDisplay({ rowId }: { rowId: string }) {
         isCurrent ? "bg-overcastSteel/60" : ""
       }`}
     >
-      <Artwork size={40} className="mr-2" />
+      <Artwork size={40} className="mr-2" artworkBase64={row?.Artwork} />
       <View className="flex-1 pr-4">
         <XSTitle
           numberOfLines={1}

@@ -16,6 +16,8 @@ export type ActiveTrack = {
   id: string;
   Title: string;
   Artist: string;
+  AlbumName?: string;
+  Artwork?: string;
 };
 
 type PlayerState = {
@@ -29,7 +31,13 @@ type PlayerState = {
   pause: () => void;
   togglePlayPause: () => void;
   seek: (seconds: number) => void;
-  setTrackFromEvent: (name: string, artist: string, duration: number) => void;
+  setTrackFromEvent: (
+    name: string,
+    artist: string,
+    duration: number,
+    albumName: string,
+    artwork: string,
+  ) => void;
   setPlaybackState: (isPlaying: boolean) => void;
   setProgress: (position: number, duration: number) => void;
 };
@@ -46,6 +54,8 @@ export const usePlayerStore = create<PlayerState>()((set, get) => ({
     AudioModule.setupAudio(resolveTrackUri(track.file), {
       name: track.Title,
       artist: track.Artist ?? "",
+      albumName: track.AlbumName ?? "",
+      artwork: track.Artwork ?? "",
     });
   },
 
@@ -70,14 +80,20 @@ export const usePlayerStore = create<PlayerState>()((set, get) => ({
     AudioModule.seekAudio(seconds);
   },
 
-  setTrackFromEvent: (name, artist, duration) => {
+  setTrackFromEvent: (name, artist, duration, albumName, artwork) => {
     const trackId =
       get().pendingTrackId ?? useQueueStore.getState().getCurrentTrack() ?? "";
     if (trackId) {
       useQueueStore.getState().setCurrentTrackById(trackId);
     }
     set({
-      currentTrack: { id: trackId, Title: name, Artist: artist },
+      currentTrack: {
+        id: trackId,
+        Title: name,
+        Artist: artist,
+        AlbumName: albumName,
+        Artwork: artwork,
+      },
       pendingTrackId: null,
       progress: 0,
       duration,

@@ -8,8 +8,10 @@ export function useAudioPlayerEvents() {
   useEventListener(
     AudioModule,
     "onTrackChange",
-    ({ name, artist, duration }) => {
-      usePlayerStore.getState().setTrackFromEvent(name, artist, duration);
+    ({ name, artist, duration, albumName, artwork }) => {
+      usePlayerStore
+        .getState()
+        .setTrackFromEvent(name, artist, duration, albumName, artwork);
     },
   );
 
