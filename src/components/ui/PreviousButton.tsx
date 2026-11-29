@@ -1,7 +1,7 @@
 import { useQueueStore } from "../../stateStore/useQueueStore";
 import { IconButton } from "./IconButton";
 import { useRow } from "tinybase/ui-react";
-import { MusicMetadata, STORE_ID } from "../../app/PlaceholderData";
+import { MusicMetadata, STORE_ID } from "../../lib/musicStore";
 import { usePlayerStore } from "../../stateStore/usePlayerStore";
 
 const RESTART_THRESHOLD_SECONDS = 3;
@@ -38,11 +38,11 @@ export default function PreviousButton({ size = 26 }: PreviousButtonProps) {
       return;
     }
 
-    if (prevTrackId && row?.file && row.name && row.artist) {
+    if (prevTrackId && row?.file && row.Title) {
       playTrack({
         id: prevTrackId,
-        name: row.name,
-        artist: row.artist,
+        Title: row.Title,
+        Artist: row.Artist,
         file: row.file,
       });
     }

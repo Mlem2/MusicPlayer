@@ -44,7 +44,12 @@ yarn-error.*
 modules/audio-module/android/build/
 modules/audio-module/android/.gradle/
 modules/audio-module/android/local.properties
+modules/metadata-module/android/build/
+modules/metadata-module/android/.gradle/
+modules/metadata-module/android/local.properties
 
 # .idea
 modules/audio-module/android/.idea/
 modules/.idea/
+modules/metadata-module/android/.idea/
+.idea/

@@ -10,8 +10,7 @@ import PauseButton from "../components/ui/PauseButton";
 import NextButton from "../components/ui/NextButton";
 
 export default function MainPlayer() {
-  const title = usePlayerStore((state) => state.currentTrack?.name);
-  const artist = usePlayerStore((state) => state.currentTrack?.artist);
+  const currentTrack = usePlayerStore((state) => state.currentTrack);
   const duration = useSharedValue(1);
   const progress = useSharedValue(0);
   const minimumValue = useSharedValue(0);
@@ -33,10 +32,14 @@ export default function MainPlayer() {
   return (
     <>
       <View className="items-center">
-        <Artwork size={300} className="mt-20" />
+        <Artwork
+          size={300}
+          className="mt-20"
+          artworkBase64={currentTrack?.Artwork}
+        />
         <View className="items-center">
-          <Title className="mt-6">{title}</Title>
-          <Subtitle>{artist}</Subtitle>
+          <Title className="mt-6">{currentTrack?.Title}</Title>
+          <Subtitle>{currentTrack?.Artist}</Subtitle>
         </View>
       </View>
       <View className="mt-8 px-6">

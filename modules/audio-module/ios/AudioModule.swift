@@ -8,6 +8,12 @@ struct TrackMetadata: Record {
 
   @Field
   var artist: String = ""
+  
+  @Field
+  var albumName: String = ""
+  
+  @Field
+  var artwork: String = ""
 }
 
 private class AudioPlayerDelegate: NSObject, AVAudioPlayerDelegate {
@@ -23,6 +29,8 @@ public class AudioModule: Module {
   private let playerDelegate = AudioPlayerDelegate()
   private var currentTrackName: String = ""
   private var currentTrackArtist: String = ""
+  private var currentTrackAlbum: String = ""
+  private var currentTrackArtwork: String = ""
   private var progressTimer: Timer?
 
   public func definition() -> ModuleDefinition {
@@ -31,13 +39,22 @@ public class AudioModule: Module {
     Events("onProgressUpdate", "onPlaybackStateChange", "onTrackChange", "onTrackFinish")
 
     AsyncFunction("setupAudio") { (source: String, metadata: TrackMetadata) -> Void in
-      guard
-        let directory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first
-      else {
-        fatalError("Could not locate Documents directory")
-      }
+      let url: URL
+      if let fileURL = URL(string: source), fileURL.isFileURL {
+        url = fileURL
+      } else if source.hasPrefix("/") {
+        url = URL(fileURLWithPath: source)
+      } else {
+        guard
+          let directory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)
+            .first
+        else {
+          print("AudioModule: could not locate Documents directory")
+          return
+        }
 
-      let url = directory.appendingPathComponent(source)
+        url = directory.appendingPathComponent(source)
+      }
 
       do {
         let session = AVAudioSession.sharedInstance()
@@ -53,6 +70,8 @@ public class AudioModule: Module {
 
       self.currentTrackName = metadata.name
       self.currentTrackArtist = metadata.artist
+      self.currentTrackAlbum = metadata.albumName
+      self.currentTrackArtwork = metadata.artwork
 
       do {
         self.player = try AVAudioPlayer(contentsOf: url)
@@ -160,6 +179,8 @@ public class AudioModule: Module {
         "name": currentTrackName,
         "artist": currentTrackArtist,
         "duration": player.duration,
+        "albumName": currentTrackAlbum,
+        "artwork": currentTrackArtwork
       ])
   }
 

@@ -1,6 +1,6 @@
 import { Stack } from "expo-router";
 import { Provider } from "tinybase/ui-react";
-import { Store } from "./Store";
+import { Store } from "../lib/StoreProvider";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { useAudioPlayerEvents } from "../hooks/useAudioPlayerEvents";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -30,6 +30,15 @@ export default function RootLayout() {
             <Stack.Screen
               name="MainPlayer"
               options={{
+                headerBackButtonDisplayMode: "minimal",
+                headerStyle: { backgroundColor: colors.fadedCharcoal },
+                headerTintColor: colors.washedBone,
+              }}
+            />
+            <Stack.Screen
+              name="Import"
+              options={{
+                title: "Import",
                 headerBackButtonDisplayMode: "minimal",
                 headerStyle: { backgroundColor: colors.fadedCharcoal },
                 headerTintColor: colors.washedBone,

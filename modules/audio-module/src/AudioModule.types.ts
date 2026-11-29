@@ -11,12 +11,16 @@ export type PlaybackStateChangeEvent = {
 export type TrackMetadata = {
   name: string;
   artist: string;
+  albumName: string;
+  artwork: string;
 };
 
 export type TrackChangeEvent = {
   name: string;
   artist: string;
   duration: number;
+  albumName: string;
+  artwork: string;
 };
 
 export type ExpoAudioModuleEvents = {
