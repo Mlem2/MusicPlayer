@@ -3,6 +3,7 @@
   "apple": {
     "modules": ["AudioModule"]
   },
+  "platforms": ["apple", "android"],
   "android": {
     "modules": ["expo.modules.audiomodule.AudioModule"]
   }

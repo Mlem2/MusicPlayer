@@ -19,12 +19,20 @@ class TrackMetadata : Record {
 
     @Field
     val artist: String = ""
+
+    @Field
+    val albumName: String = ""
+
+    @Field
+    val artwork: String = ""
 }
 
 class AudioModule : Module() {
     private var player: MediaPlayer? = null
     private var currentTrackName: String = ""
     private var currentTrackArtist: String = ""
+    private var currentTrackAlbumName: String = ""
+    private var currentTrackArtwork: String = ""
     private val handler = Handler(Looper.getMainLooper())
     private var progressRunnable: Runnable? = null
 
@@ -44,6 +52,8 @@ class AudioModule : Module() {
 
             currentTrackName = metadata.name
             currentTrackArtist = metadata.artist
+            currentTrackAlbumName = metadata.albumName
+            currentTrackArtwork = metadata.artwork
 
             player = MediaPlayer.create(context, resolveUri(source))
                 ?: throw IllegalArgumentException(
@@ -184,7 +194,9 @@ class AudioModule : Module() {
             mapOf(
                 "name" to currentTrackName,
                 "artist" to currentTrackArtist,
-                "duration" to duration
+                "duration" to duration,
+                "albumName" to currentTrackAlbumName,
+                "artwork" to currentTrackArtwork
             )
         )
     }

@@ -51,3 +51,5 @@ modules/metadata-module/android/local.properties
 # .idea
 modules/audio-module/android/.idea/
 modules/.idea/
+modules/metadata-module/android/.idea/
+.idea/
