@@ -71,11 +71,7 @@ export async function pickAudioFiles(): Promise<ImportResult> {
     try {
       await new File(asset.uri).copy(destination);
 
-      console.log(destination.uri);
-
       const metadata = await MetadataModule.getMetadata(destination.uri);
-
-      console.log(metadata);
 
       musicStore.addRow(TABLE_ID, {
         Title: metadata.Title?.trim() || baseName,

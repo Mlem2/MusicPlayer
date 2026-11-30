@@ -2,7 +2,6 @@ package expo.modules.metadatamodule
 
 import android.media.MediaMetadataRetriever
 import android.net.Uri
-import android.os.Environment
 import android.util.Base64
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
@@ -18,7 +17,7 @@ class MetadataModule : Module() {
             val retriever = MediaMetadataRetriever()
 
             try {
-                retriever.setDataSource(resolveUri(source).path)
+                retriever.setDataSource(context, resolveUri(source))
 
                 val result = mutableMapOf<String, Any>()
 
@@ -52,18 +51,12 @@ class MetadataModule : Module() {
             return Uri.fromFile(File(source))
         }
 
-        val documentsDirectories = listOfNotNull(
-            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS),
-        )
-
-        val file = documentsDirectories
-            .map { File(it, source) }
-            .firstOrNull { it.exists() && it.canRead() }
-            ?: throw IllegalArgumentException(
-                "Unable to find \"$source\" in the Documents folder. Searched: " +
-                        documentsDirectories.joinToString { File(it, source).absolutePath }
+        val file = File(appContext.persistentFilesDirectory, source)
+        if (!file.exists() || !file.canRead()) {
+            throw IllegalArgumentException(
+                "Unable to find \"$source\" in app files dir: ${file.absolutePath}"
             )
-
+        }
         return Uri.fromFile(file)
     }
 }

@@ -3,7 +3,6 @@
   "apple": {
     "modules": ["MetadataModule"]
   },
-  "platforms": ["apple", "android"],
   "android": {
     "modules": ["expo.modules.metadatamodule.MetadataModule"]
   }

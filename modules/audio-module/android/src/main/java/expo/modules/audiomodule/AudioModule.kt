@@ -2,7 +2,6 @@ package expo.modules.audiomodule
 
 import android.media.MediaPlayer
 import android.net.Uri
-import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import expo.modules.kotlin.modules.Module
@@ -127,18 +126,12 @@ class AudioModule : Module() {
             return Uri.fromFile(File(source))
         }
 
-        val documentsDirectories = listOfNotNull(
-            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOCUMENTS),
-        )
-
-        val file = documentsDirectories
-            .map { File(it, source) }
-            .firstOrNull { it.exists() && it.canRead() }
-            ?: throw IllegalArgumentException(
-                "Unable to find \"$source\" in the Documents folder. Searched: " +
-                        documentsDirectories.joinToString { File(it, source).absolutePath }
+        val file = File(appContext.persistentFilesDirectory, source)
+        if (!file.exists() || !file.canRead()) {
+            throw IllegalArgumentException(
+                "Unable to find \"$source\" in app files dir: ${file.absolutePath}"
             )
-
+        }
         return Uri.fromFile(file)
     }
 

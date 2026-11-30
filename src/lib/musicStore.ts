@@ -41,7 +41,6 @@ export const initMusicStore = async () => {
 };
 
 export const resolveTrackUri = (file: string) => {
-  return file.startsWith("files://")
-    ? file
-    : new File(Paths.document, file).uri;
+  if (file.startsWith("file://") || file.startsWith("/")) return file;
+  return new File(Paths.document, file).uri;
 };

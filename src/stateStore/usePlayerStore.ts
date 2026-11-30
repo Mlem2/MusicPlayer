@@ -51,12 +51,16 @@ export const usePlayerStore = create<PlayerState>()((set, get) => ({
 
   playTrack: (track) => {
     set({ pendingTrackId: track.id });
-    AudioModule.setupAudio(resolveTrackUri(track.file), {
-      name: track.Title,
-      artist: track.Artist ?? "",
-      albumName: track.AlbumName ?? "",
-      artwork: track.Artwork ?? "",
-    });
+    try {
+      AudioModule.setupAudio(resolveTrackUri(track.file), {
+        name: track.Title,
+        artist: track.Artist ?? "",
+        albumName: track.AlbumName ?? "",
+        artwork: track.Artwork ?? "",
+      });
+    } catch (e) {
+      console.error(e);
+    }
   },
 
   play: () => {

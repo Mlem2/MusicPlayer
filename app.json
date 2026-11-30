@@ -27,11 +27,6 @@
       "bundler": "metro",
       "favicon": "./assets/favicon.png"
     },
-    "plugins": [
-      "expo-build-properties",
-      "expo-router",
-      "expo-status-bar",
-      "expo-sqlite"
-    ]
+    "plugins": ["expo-build-properties", "expo-router", "expo-status-bar"]
   }
 }
