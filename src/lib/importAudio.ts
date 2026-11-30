@@ -1,6 +1,6 @@
 import * as DocumentPicker from "expo-document-picker";
 import { Directory, File, Paths } from "expo-file-system";
-import { initMusicStore, musicStore, TABLE_ID } from "./musicStore";
+import { initMusicStore, musicStore, SONGS_TABLE_ID } from "./musicStore";
 import MetadataModule from "../../modules/metadata-module/src/MetadataModule";
 
 const IMPORTS_DIR = "imports";
@@ -73,12 +73,12 @@ export async function pickAudioFiles(): Promise<ImportResult> {
 
       const metadata = await MetadataModule.getMetadata(destination.uri);
 
-      musicStore.addRow(TABLE_ID, {
+      musicStore.addRow(SONGS_TABLE_ID, {
         Title: metadata.Title?.trim() || baseName,
         Artist: metadata.Artist === undefined ? "" : metadata.Artist,
         AlbumName: metadata.AlbumName === undefined ? "" : metadata.AlbumName,
         Artwork: metadata.Artwork === undefined ? "" : metadata.Artwork,
-        file: `${IMPORTS_DIR}/${fileName}`,
+        File: `${IMPORTS_DIR}/${fileName}`,
       });
       imported++;
     } catch (error) {

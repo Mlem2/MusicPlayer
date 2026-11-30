@@ -1,7 +1,7 @@
 import { Pressable, View } from "react-native";
 import { useRow } from "tinybase/ui-react";
 import { AntDesign } from "@react-native-vector-icons/ant-design";
-import { MusicMetadata, STORE_ID } from "../lib/musicStore";
+import { SongMetadata, SONGS_TABLE_ID, STORE_ID } from "../lib/musicStore";
 import { usePlayerStore } from "../stateStore/usePlayerStore";
 import { XSSubtitle, XSTitle } from "./ui/Text";
 import colors from "../theme/colors";
@@ -10,12 +10,14 @@ import { useRouter } from "expo-router";
 
 export default function RowDisplay({ rowId }: { rowId: string }) {
   const router = useRouter();
-  const row = useRow("music", rowId, STORE_ID) as MusicMetadata | undefined;
+  const row = useRow(SONGS_TABLE_ID, rowId, STORE_ID) as
+    SongMetadata | undefined;
   const isCurrent = usePlayerStore((state) => state.currentTrack?.id === rowId);
   const isPlaying = usePlayerStore((state) => state.isPlaying);
 
   const handleSelectPress = () => {
-    if (!row?.file) {
+    if (!row?.File) {
+      console.log(row?.File);
       return;
     }
 

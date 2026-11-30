@@ -1,7 +1,7 @@
 import { useQueueStore } from "../../stateStore/useQueueStore";
 import { IconButton } from "./IconButton";
 import { useRow } from "tinybase/ui-react";
-import { MusicMetadata, STORE_ID } from "../../lib/musicStore";
+import { SongMetadata, SONGS_TABLE_ID, STORE_ID } from "../../lib/musicStore";
 import { usePlayerStore } from "../../stateStore/usePlayerStore";
 
 const RESTART_THRESHOLD_SECONDS = 3;
@@ -22,12 +22,12 @@ export default function PreviousButton({ size = 26 }: PreviousButtonProps) {
   );
 
   const row = useRow(
-    "music",
+    SONGS_TABLE_ID,
     prevTrackId ?? "",
     STORE_ID,
-  ) as Partial<MusicMetadata>;
+  ) as Partial<SongMetadata>;
 
-  const hasPrevTrack = Boolean(prevTrackId && row?.file);
+  const hasPrevTrack = Boolean(prevTrackId && row?.File);
   const isDisabled = !hasPrevTrack && !canRestart;
 
   const handlePress = () => {
@@ -38,12 +38,13 @@ export default function PreviousButton({ size = 26 }: PreviousButtonProps) {
       return;
     }
 
-    if (prevTrackId && row?.file && row.Title) {
+    if (prevTrackId && row?.File && row.Title) {
       playTrack({
         id: prevTrackId,
         Title: row.Title,
         Artist: row.Artist,
-        file: row.file,
+        Artwork: row.Artwork,
+        File: row.File,
       });
     }
   };

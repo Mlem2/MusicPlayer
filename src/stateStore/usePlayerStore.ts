@@ -3,25 +3,17 @@ import AudioModule from "../../modules/audio-module/src/AudioModule";
 import { resolveTrackUri } from "../lib/musicStore";
 import { useQueueStore } from "./useQueueStore";
 
-export type PlayerTrack = {
+type PlayerTrack = {
   id: string;
   Title: string;
   Artist?: string;
   AlbumName?: string;
   Artwork?: string;
-  file: string;
-};
-
-export type ActiveTrack = {
-  id: string;
-  Title: string;
-  Artist: string;
-  AlbumName?: string;
-  Artwork?: string;
+  File?: string;
 };
 
 type PlayerState = {
-  currentTrack: ActiveTrack | null;
+  currentTrack: PlayerTrack | null;
   pendingTrackId: string | null;
   isPlaying: boolean;
   progress: number;
@@ -52,7 +44,7 @@ export const usePlayerStore = create<PlayerState>()((set, get) => ({
   playTrack: (track) => {
     set({ pendingTrackId: track.id });
     try {
-      AudioModule.setupAudio(resolveTrackUri(track.file), {
+      AudioModule.setupAudio(resolveTrackUri(track.File ?? ""), {
         name: track.Title,
         artist: track.Artist ?? "",
         albumName: track.AlbumName ?? "",
