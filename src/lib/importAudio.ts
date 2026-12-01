@@ -1,7 +1,15 @@
 import * as DocumentPicker from "expo-document-picker";
 import { Directory, File, Paths } from "expo-file-system";
-import { initMusicStore, musicStore, TABLE_ID } from "./musicStore";
+import {
+  AlbumMetadata,
+  ALBUMS_TABLE_ID,
+  initMusicStore,
+  musicStore,
+  SONGS_TABLE_ID,
+} from "./musicStore";
 import MetadataModule from "../../modules/metadata-module/src/MetadataModule";
+import * as Crypto from "expo-crypto";
+import { storeArtwork } from "./artwork";
 
 const IMPORTS_DIR = "imports";
 
@@ -72,13 +80,50 @@ export async function pickAudioFiles(): Promise<ImportResult> {
       await new File(asset.uri).copy(destination);
 
       const metadata = await MetadataModule.getMetadata(destination.uri);
+      let artworkPath: string | undefined;
 
-      musicStore.addRow(TABLE_ID, {
+      const albumId = await BuildAlbumId({
+        Artist: metadata.Artist ?? "",
+        Album: metadata.AlbumName ?? "",
+      });
+
+      if (albumId !== "") {
+        const existing = musicStore.getRow(
+          ALBUMS_TABLE_ID,
+          albumId,
+        ) as AlbumMetadata;
+        artworkPath = existing?.Artwork ?? undefined;
+
+        if (existing) {
+          if (!existing?.Artwork) {
+            artworkPath = await storeArtwork(metadata.Artwork ?? "", albumId);
+            musicStore.setCell(
+              ALBUMS_TABLE_ID,
+              albumId,
+              "Artwork",
+              artworkPath,
+            );
+          }
+        } else {
+          artworkPath = await storeArtwork(metadata.Artwork ?? "", albumId);
+
+          musicStore.setRow(ALBUMS_TABLE_ID, albumId, {
+            Artist: metadata.Artist ?? "",
+            AlbumName: metadata.AlbumName ?? "",
+            Artwork: artworkPath ?? "",
+          });
+        }
+      }
+
+      const trackID = Crypto.randomUUID();
+
+      musicStore.setRow(SONGS_TABLE_ID, trackID, {
         Title: metadata.Title?.trim() || baseName,
-        Artist: metadata.Artist === undefined ? "" : metadata.Artist,
-        AlbumName: metadata.AlbumName === undefined ? "" : metadata.AlbumName,
-        Artwork: metadata.Artwork === undefined ? "" : metadata.Artwork,
-        file: `${IMPORTS_DIR}/${fileName}`,
+        Artist: metadata.Artist ?? "",
+        AlbumName: metadata.AlbumName ?? "",
+        AlbumId: albumId ?? "",
+        Artwork: artworkPath ?? "",
+        File: `${IMPORTS_DIR}/${fileName}`,
       });
       imported++;
     } catch (error) {
@@ -89,3 +134,28 @@ export async function pickAudioFiles(): Promise<ImportResult> {
 
   return { canceled: false, imported, skipped, failed };
 }
+
+const normalizeAlbumKey = (key: string): string => {
+  return key
+    .normalize("NFC")
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .normalize("NFC");
+};
+
+const BuildAlbumId = async ({
+  Artist,
+  Album,
+}: {
+  Artist: string;
+  Album: string;
+}) => {
+  if (Artist === "" || Album === "") return "";
+  const digest = await Crypto.digestStringAsync(
+    Crypto.CryptoDigestAlgorithm.SHA256,
+    normalizeAlbumKey(Artist + Album),
+  );
+  console.log(digest);
+  return digest;
+};

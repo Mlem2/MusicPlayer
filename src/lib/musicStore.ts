@@ -2,19 +2,28 @@ import { createStore } from "tinybase";
 import { createReactNativeMmkvPersister } from "tinybase/persisters/persister-react-native-mmkv";
 import { createMMKV } from "react-native-mmkv";
 import { File, Paths } from "expo-file-system";
+import { schema } from "./schema";
 
-export type MusicMetadata = {
+export type SongMetadata = {
   Title: string;
-  Artist?: string;
-  AlbumName?: string;
-  Artwork?: string;
-  file: string;
+  Artist: string;
+  AlbumName: string;
+  AlbumId: string;
+  Artwork: string;
+  File: string;
+};
+
+export type AlbumMetadata = {
+  Title: string;
+  Artist: string;
+  Artwork: string;
 };
 
 export const STORE_ID = "music";
-export const TABLE_ID = "music";
+export const SONGS_TABLE_ID = "tracks";
+export const ALBUMS_TABLE_ID = "albums";
 
-export const musicStore = createStore();
+export const musicStore = createStore().setTablesSchema(schema);
 
 const mmkv = createMMKV();
 
