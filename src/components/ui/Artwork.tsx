@@ -5,26 +5,16 @@ import colors from "../../theme/colors";
 type ArtworkProps = {
   size?: number;
   className?: string;
-  artworkBase64?: string;
+  artworkPath?: string;
 };
 
-function getArtworkUri(base64?: string): string | undefined {
-  if (!base64) return undefined;
-
-  // PNG Base64 strings always start with "iVBOR"; JPEGs start with "/9j/"
-  const mimeType = base64.startsWith("iVBOR") ? "image/png" : "image/jpeg";
-  return `data:${mimeType};base64,${base64}`;
-}
-
-export function Artwork({ size = 56, className, artworkBase64 }: ArtworkProps) {
-  const artworkUri = getArtworkUri(artworkBase64);
-
+export function Artwork({ size = 56, className, artworkPath }: ArtworkProps) {
   return (
     <View
       className={`items-center justify-center rounded-xl border border-washedBone/10 bg-overcastSteel ${className ?? ""}`}
       style={{ width: size, height: size }}
     >
-      {!artworkUri ? (
+      {!artworkPath ? (
         <AntDesign
           name="customer-service"
           size={size * 0.4}
@@ -33,7 +23,7 @@ export function Artwork({ size = 56, className, artworkBase64 }: ArtworkProps) {
       ) : (
         <Image
           className="rounded-xl"
-          source={{ uri: artworkUri }}
+          source={{ uri: artworkPath }}
           style={{ width: size, height: size }}
         />
       )}

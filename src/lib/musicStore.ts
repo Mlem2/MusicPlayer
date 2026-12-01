@@ -17,7 +17,6 @@ export type AlbumMetadata = {
   Title: string;
   Artist: string;
   Artwork: string;
-  Year: string;
 };
 
 export const STORE_ID = "music";

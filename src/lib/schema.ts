@@ -13,6 +13,5 @@ export const schema = {
     Title: { type: "string", default: "" },
     Artist: { type: "string", default: "" },
     Artwork: { type: "string", default: "" },
-    Year: { type: "string", default: "" },
   },
 } satisfies TablesSchema;

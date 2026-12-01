@@ -35,7 +35,7 @@ export default function MainPlayer() {
         <Artwork
           size={300}
           className="mt-20"
-          artworkBase64={currentTrack?.Artwork}
+          artworkPath={currentTrack?.Artwork}
         />
         <View className="items-center">
           <Title className="mt-6">{currentTrack?.Title}</Title>
