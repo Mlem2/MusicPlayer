@@ -1,0 +1,10 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["FingerprintModule"],
+    "podspecPath": "FingerprintModule.podspec"
+  },
+  "android": {
+    "modules": ["expo.modules.fingerprintmodule.FingerprintModule"]
+  }
+}

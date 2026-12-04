@@ -10,6 +10,8 @@ import {
 import MetadataModule from "../../modules/metadata-module/src/MetadataModule";
 import * as Crypto from "expo-crypto";
 import { storeArtwork } from "./artwork";
+import { Alert } from "react-native";
+import FingerprintModule from "../../modules/fingerprint-module/src/FingerprintModule";
 
 const IMPORTS_DIR = "imports";
 
@@ -80,6 +82,7 @@ export async function pickAudioFiles(): Promise<ImportResult> {
       await new File(asset.uri).copy(destination);
 
       const metadata = await MetadataModule.getMetadata(destination.uri);
+      await handleChromaprintTest(destination.uri);
       let artworkPath: string | undefined;
 
       const albumId = await BuildAlbumId({
@@ -158,4 +161,13 @@ const BuildAlbumId = async ({
   );
   console.log(digest);
   return digest;
+};
+
+const handleChromaprintTest = async (file: string) => {
+  try {
+    const result = await FingerprintModule.GetFingerprint(file, 0);
+    console.log(result);
+  } catch (error) {
+    console.error(error);
+  }
 };
