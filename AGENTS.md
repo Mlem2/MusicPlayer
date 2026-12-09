@@ -1,41 +1,54 @@
-This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
+# AGENTS.md
 
-## Expo has changed — do not trust your training data
-
-Expo ships breaking changes every SDK release. APIs you remember are likely renamed, moved, or removed. Before writing any code that touches an Expo, EAS, or React Native API:
-
-1. Read the major version of the `expo` package in `package.json`.
-2. Fetch the matching versioned docs: `https://docs.expo.dev/versions/v<major>.0.0/`
-3. For anything else, fetch https://docs.expo.dev/llms.txt — an index of all Expo docs with corrections to common LLM misconceptions. Follow its links to the specific page you need; never answer from memory.
+MyMusicPlayer is a local-first music player for iOS and Android built with Expo, React Native, and TypeScript. It imports local audio files, extracts metadata/artwork and Chromaprint fingerprints natively, persists the library locally, and plays audio through custom Expo native modules.
 
 ## Commands
 
-Use `bunx` instead of `npx` if the project uses bun (`bun.lock` present).
+This project uses **npm** (`package-lock.json`), not Bun.
 
 ```bash
-npx expo install <package>  # ALWAYS use instead of npm/yarn/pnpm/bun add — resolves SDK-compatible versions
-npx expo start              # start the dev server
-npx expo lint               # lint
-npx tsc --noEmit            # typecheck
-npx expo-doctor             # diagnose dependency and config issues
-npx expo install --fix      # fix incompatible package versions
+npx expo start                 # start the dev server
+npx expo run:ios               # local dev build (required — native modules)
+npx expo run:android           # local dev build (required — native modules)
+npx expo install <package>     # ALWAYS use instead of npm install — resolves SDK-compatible versions
+npx expo lint                  # lint
+npx tsc --noEmit               # typecheck
+npx expo-doctor                # diagnose dependency and config issues
+npx expo install --fix         # fix incompatible package versions
 ```
 
-Run lint and typecheck before declaring any task done.
+Run `npx expo lint` and `npx tsc --noEmit` before declaring any task done.
 
-## Navigation & Routing
+## Tech stack
 
-- Use **Expo Router** for all navigation. Routes live in `src/app/` — every file there is a screen, `_layout.tsx` files define navigators. Keep non-route code (components, hooks, utils) outside `src/app/`.
-- Import `Link`, `router`, and `useLocalSearchParams` from `expo-router`.
-- Docs: https://docs.expo.dev/router/introduction.md
+- Expo SDK 57, React 19, React Native 0.86, TypeScript (`strict`)
+- Expo Router (file-based routing)
+- NativeWind v4 + Tailwind CSS (colors from `src/theme/colors.js`)
+- TinyBase + MMKV (persisted library) & Zustand (ephemeral playback/queue)
+- `react-native-reanimated` + `react-native-awesome-slider`, `@react-native-vector-icons/ant-design`
 
-## Building with EAS
+## Directory Guide
 
-Use EAS to build, sign, and submit the app in the cloud (`eas build`, `eas submit`) and to ship over-the-air updates (`eas update`) — no local Xcode or Android Studio required. Run EAS CLI as `bunx eas-cli <command>` in Bun projects, or `npx eas-cli@latest <command>` otherwise; substitute that for bare `eas` in docs examples.
-Docs: https://docs.expo.dev/eas/index.md
+Read the `AGENTS.md` in any directory before modifying files inside it:
 
-## Rules
+- [`src/app/AGENTS.md`](src/app/AGENTS.md) — Expo Router screens and root layout (`_layout.tsx`, `index.tsx`, `MainPlayer.tsx`, `Import.tsx`).
+- [`src/components/AGENTS.md`](src/components/AGENTS.md) — Feature components (`ListDisplay`, `RowDisplay`, `MiniPlayer`).
+- [`src/components/ui/AGENTS.md`](src/components/ui/AGENTS.md) — Design system primitives, sliders, and transport buttons.
+- [`src/hooks/AGENTS.md`](src/hooks/AGENTS.md) — `useAudioPlayerEvents` native-to-Zustand bridge.
+- [`src/lib/AGENTS.md`](src/lib/AGENTS.md) — TinyBase schema/store/persister (`musicStore`), `StoreProvider`, `importAudio`, `artwork`.
+- [`src/stateStore/AGENTS.md`](src/stateStore/AGENTS.md) — Ephemeral Zustand stores (`usePlayerStore`, `useQueueStore`).
+- [`src/theme/AGENTS.md`](src/theme/AGENTS.md) — `colors.js` palette and Tailwind integration.
+- [`modules/AGENTS.md`](modules/AGENTS.md) — Local native Expo modules overview:
+  - [`modules/audio-module/AGENTS.md`](modules/audio-module/AGENTS.md) — Native playback (`AVAudioPlayer` / `MediaPlayer`).
+  - [`modules/metadata-module/AGENTS.md`](modules/metadata-module/AGENTS.md) — Native tag/artwork extraction (`AVURLAsset` / `MediaMetadataRetriever`).
+  - [`modules/fingerprint-module/AGENTS.md`](modules/fingerprint-module/AGENTS.md) — Chromaprint fingerprinting (iOS Obj-C++ / Android JNI + CMake).
 
-- If `ios/` and `android/` directories do not exist, they are generated (Continuous Native Generation). Never create or edit them by hand — configure native behavior in `app.json` and config plugins.
-- Expo Go only includes its bundled native modules. After adding a library with native code, the app needs a development build: `npx expo run:ios|android` locally, or `eas build --profile development`.
-- Prefer recommended Expo modules over third-party libraries, and check your available skills before adding dependencies. Docs: https://docs.expo.dev/versions/latest/index.md
+## Global Rules
+
+- **Continuous Native Generation (CNG)**: Root `ios/` and `android/` are git-ignored and generated. Never create or edit them by hand — configure native behavior in `app.json`, config plugins, or `modules/`.
+- **Development builds required**: Because `modules/` contains custom native code, **Expo Go will not work**; use `npx expo run:ios`, `npx expo run:android`, or `npx eas-cli@latest build --profile development`.
+- **State boundary**: Keep persisted library data in TinyBase (`src/lib/`) and ephemeral playback/queue state in Zustand (`src/stateStore/`).
+- **Routing**: Keep only Expo Router route files and `_layout.tsx` inside `src/app/`.
+- **Dependencies & Docs**: Prefer recommended Expo modules (`https://docs.expo.dev/versions/latest/index.md`) and EAS CLI (`npx eas-cli@latest`).
+- **Styling**: Add new colors to `src/theme/colors.js` rather than hardcoding hex values.
+- **Verification**: Run `npx expo lint` and `npx tsc --noEmit` before finishing.
