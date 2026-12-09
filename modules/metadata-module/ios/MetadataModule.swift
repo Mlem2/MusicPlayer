@@ -1,6 +1,6 @@
 import ExpoModulesCore
 
-internal final class AudioModuleExeption: GenericException<String>, @unchecked Sendable {
+internal final class MetadataModuleExeption: GenericException<String>, @unchecked Sendable {
   override var code: String {
     "ERR_AUDIO_METADATA"
   }
@@ -21,7 +21,7 @@ public class MetadataModule: Module {
       } else if source.hasPrefix("/") {
         url = URL(fileURLWithPath: source)
       } else {
-        throw AudioModuleExeption("Invalid URL")
+        throw MetadataModuleExeption("Invalid URL")
       }
 
       let asset = AVURLAsset(url: url)
