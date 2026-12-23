@@ -7,6 +7,8 @@
     - [x] iOS.
     - [x] Android.
   - [ ] Set up proxy backend server.
+  - [ ] Set up API calls to AcoustID.
+  - [ ] Set up API calls to MusicBrainz.
   - [ ] Implement fingerprint fetching.
   - [ ] Implement TagLib.
 
@@ -19,6 +21,8 @@
 - [ ] Implement utility buttons.
   - [ ] Shuffle.
   - [ ] Loop.
+- [ ] Implement account management
+- [ ] Implement file syncing
 
 ## Bugs & Issues
 

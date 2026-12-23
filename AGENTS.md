@@ -45,6 +45,7 @@ Read the `AGENTS.md` in any directory before modifying files inside it:
 
 ## Global Rules
 
+- **Progress must be tracked both in TODO.md and PROGRESS.md**: TODO.md will contain only simple todos that is human readable, PROGRESS.md will contain more detailed progress tracking, with fine grained tasks, evidence of completion, and status(not started, started, completed).
 - **Continuous Native Generation (CNG)**: Root `ios/` and `android/` are git-ignored and generated. Never create or edit them by hand — configure native behavior in `app.json`, config plugins, or `modules/`.
 - **Development builds required**: Because `modules/` contains custom native code, **Expo Go will not work**; use `npx expo run:ios`, `npx expo run:android`, or `npx eas-cli@latest build --profile development`.
 - **State boundary**: Keep persisted library data in TinyBase (`src/lib/`) and ephemeral playback/queue state in Zustand (`src/stateStore/`).
