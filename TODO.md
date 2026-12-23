@@ -6,7 +6,9 @@
   - [x] Implement chromaprint bridge.
     - [x] iOS.
     - [x] Android.
-  - [ ] Set up proxy backend server.
+  - [x] Set up proxy backend server.
+  - [x] Set up API calls to AcoustID.
+  - [x] Set up API calls to MusicBrainz.
   - [ ] Implement fingerprint fetching.
   - [ ] Implement TagLib.
 
@@ -19,6 +21,8 @@
 - [ ] Implement utility buttons.
   - [ ] Shuffle.
   - [ ] Loop.
+- [ ] Implement account management
+- [ ] Implement file syncing
 
 ## Bugs & Issues
 

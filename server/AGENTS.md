@@ -1,0 +1,161 @@
+# server/AGENTS.md
+
+FastAPI proxy backend for MyMusicPlayer. This iteration proxies **AcoustID** and
+**MusicBrainz** only, keeping their API keys server-side. Cloudflare R2, accounts,
+and file syncing are out of scope. Deployed to Heroku (via `server/` as the app
+root); for local testing use `heroku local`. Never commit secrets (`.env`).
+
+## Layout
+
+```text
+server/
+├── AGENTS.md             # this file
+├── Procfile              # web: uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}
+├── .python-version       # python-3.14.3 (Heroku-supported)
+├── .env.example          # template env vars (committed); copy to .env locally
+├── .gitignore            # .env, .venv/, __pycache__/, *.pyc, .pytest_cache/
+├── requirements.txt      # fastapi, uvicorn[standard], httpx, pydantic-settings
+├── requirements-dev.txt  # pytest, pytest-asyncio, respx
+├── pytest.ini            # asyncio_mode=auto, testpaths=tests
+├── app/
+│   ├── __init__.py
+│   ├── main.py           # create_app() factory + lifespan (shared AsyncClient, limiters), CORS, routers
+│   ├── config.py         # pydantic-settings Settings, loaded from server/.env (absolute path)
+│   ├── schemas.py        # normalized request/response models
+│   ├── clients/
+│   │   ├── rate_limit.py # asyncio.Lock + monotonic clock min-interval limiter
+│   │   ├── acoustid.py   # POST https://api.acoustid.org/v2/lookup (form-encoded)
+│   │   └── musicbrainz.py # GET https://musicbrainz.org/ws/2/recording/{mbid}
+│   └── routers/
+│       ├── health.py     # GET /health
+│       ├── acoustid.py   # POST /api/v1/acoustid/lookup
+│       └── musicbrainz.py # GET /api/v1/musicbrainz/recording/{mbid}
+└── tests/                # pytest, mocked HTTP via respx (no network, no live keys)
+```
+
+## Env vars
+
+| Name | Required for | Default |
+| --- | --- | --- |
+| `ACOUSTID_API_KEY` | `POST /api/v1/acoustid/lookup` | `""` (endpoint returns 503 until set) |
+| `MUSICBRAINZ_USER_AGENT` | `GET /api/v1/musicbrainz/recording/{mbid}` | `""` (endpoint returns 503 until set) |
+| `ALLOWED_ORIGINS` | CORS (optional; comma-separated) | `*` |
+| `UPSTREAM_TIMEOUT_SECONDS` | upstream timeout | `10` |
+| `ACOUSTID_MIN_INTERVAL_SECONDS` | AcoustID rate limit (~3 req/s guideline) | `0.34` |
+| `MUSICBRAINZ_MIN_INTERVAL_SECONDS` | MusicBrainz rate limit (1 req/s) | `1.1` |
+
+Config is **required-on-use, not on boot**: the app boots and `/health` works with
+no secrets. Calling an endpoint whose key/user-agent is unset returns 503 with a
+generic detail (never leak the secret value). See `.env.example`.
+
+## Routes & normalized shapes
+
+### `GET /health`
+
+```json
+{ "status": "ok" }
+```
+
+### `POST /api/v1/acoustid/lookup`
+
+Request: `{ "fingerprint": "<base64 chromaprint string>", "duration": 215.4 }`
+(upstream duration is rounded to an integer, half-up).
+
+Response:
+
+```json
+{
+  "results": [
+    {
+      "id": "acoustid-result-uuid",
+      "score": 0.98,
+      "recordings": [
+        { "id": "musicbrainz-recording-mbid", "title": "Track Title", "artists": ["Artist Name"], "duration": 215 }
+      ]
+    }
+  ]
+}
+```
+
+### `GET /api/v1/musicbrainz/recording/{mbid}`
+
+`mbid` must be a UUID (invalid values get 422). Sends the configured
+`User-Agent` header plus `fmt=json` and `inc=artists+releases` upstream.
+
+Response (`album` is `null` when the recording has no releases, and is
+otherwise the first entry of upstream `releases`; `album.date` is `null` when
+that release has no date; `durationMs` is `null` when upstream has no `length`):
+
+```json
+{
+  "id": "musicbrainz-recording-mbid",
+  "title": "Track Title",
+  "artists": ["Artist Name"],
+  "artistCredit": "Artist Name",
+  "durationMs": 215000,
+  "album": { "releaseId": "musicbrainz-release-mbid", "title": "Album Title", "date": "2020-01-01" }
+}
+```
+
+There are no other endpoints: no combined `/identify`, no MusicBrainz release
+lookup, and no Cover Art Archive endpoint in v1.
+
+## Rate limits
+
+In-process async limiters (an `asyncio.Lock` held across the wait, monotonic
+clock) enforce the minimum intervals above; the first call is immediate.
+The Procfile runs a **single Uvicorn worker on purpose** so the in-process
+limiter stays accurate. Scaling past one worker/dyno later requires a shared
+limiter (e.g. Redis).
+
+## Error mapping
+
+All errors use FastAPI's `{"detail": "..."}` shape with generic messages — no
+upstream body, API key, or user-agent is ever leaked.
+
+| Condition | Status |
+| --- | --- |
+| Missing required config for the endpoint | 503 |
+| Upstream 429 | 429 (`Retry-After` header preserved when upstream sends one) |
+| Upstream timeout (`httpx.TimeoutException`) | 504 |
+| Other upstream HTTP errors / 4xx / 5xx / non-`ok` AcoustID status | 502 |
+| Invalid input (blank fingerprint, `duration <= 0`, non-UUID MBID) | 422 |
+
+## Local run
+
+```bash
+cd server
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt -r requirements-dev.txt
+cp .env.example .env   # fill in ACOUSTID_API_KEY / MUSICBRAINZ_USER_AGENT as needed
+heroku local
+```
+
+`heroku local` (foreman) needs `.venv/bin` on PATH — either activate the venv
+as above or run with `PATH="$PWD/.venv/bin:$PATH" heroku local`. Device testing
+from a physical iOS/Android device needs the machine's LAN IP or a tunnel
+instead of `localhost`.
+
+## Tests
+
+```bash
+cd server
+.venv/bin/pytest
+```
+
+Tests mock upstream HTTP with `respx`; they need no network and no live keys.
+`server/pytest.ini` sets `asyncio_mode=auto` and `testpaths=tests`.
+
+## Deploy
+
+```bash
+git subtree push --prefix server heroku main
+```
+
+## Rules
+
+- Never commit `.env` or any secret; `.env.example` holds placeholders only.
+- Keep endpoints separate (no `/identify`); keep normalized response shapes stable.
+- Keep `src/`, `modules/`, and the mobile app untouched from this directory;
+  client-side fingerprint fetching (FP-3.1) is a separate task.
