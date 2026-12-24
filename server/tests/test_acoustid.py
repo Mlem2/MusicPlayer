@@ -126,7 +126,32 @@ def test_oversized_fingerprint_rejected() -> None:
 
 
 @respx.mock
+def test_fractional_recording_duration_rounds_to_int() -> None:
+    respx.post(UPSTREAM_URL).mock(
+        return_value=httpx.Response(
+            200,
+            json={
+                "status": "ok",
+                "results": [
+                    {
+                        "id": "result-1",
+                        "score": 1.0,
+                        "recordings": [{"id": "mbid-1", "duration": 637.333}],
+                    }
+                ],
+            },
+        )
+    )
+    with make_client() as client:
+        response = client.post(LOOKUP_URL, json={"fingerprint": "fp", "duration": 641})
+    assert response.status_code == 200
+    assert response.json()["results"][0]["recordings"][0]["duration"] == 637
+
+
+@respx.mock
 def test_malformed_payload_maps_to_502() -> None:
+    # Fractional durations are now coerced (see regression test above); a
+    # genuinely invalid field type (non-string title) still maps to 502.
     respx.post(UPSTREAM_URL).mock(
         return_value=httpx.Response(
             200,
@@ -136,7 +161,7 @@ def test_malformed_payload_maps_to_502() -> None:
                     {
                         "id": "result-1",
                         "score": 0.9,
-                        "recordings": [{"id": "mbid-1", "duration": 215.5}],
+                        "recordings": [{"id": "mbid-1", "title": {"bogus": True}}],
                     }
                 ],
             },

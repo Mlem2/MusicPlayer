@@ -10,8 +10,8 @@ import {
 import MetadataModule from "../../modules/metadata-module/src/MetadataModule";
 import * as Crypto from "expo-crypto";
 import { storeArtwork } from "./artwork";
-import { Alert } from "react-native";
-import FingerprintModule from "../../modules/fingerprint-module/src/FingerprintModule";
+import { buildAlbumId } from "./buildAlbumId";
+import { enqueueTrackIdentification } from "./fingerprintQueue";
 
 const IMPORTS_DIR = "imports";
 
@@ -82,10 +82,9 @@ export async function pickAudioFiles(): Promise<ImportResult> {
       await new File(asset.uri).copy(destination);
 
       const metadata = await MetadataModule.getMetadata(destination.uri);
-      await handleChromaprintTest(destination.uri);
       let artworkPath: string | undefined;
 
-      const albumId = await BuildAlbumId({
+      const albumId = await buildAlbumId({
         Artist: metadata.Artist ?? "",
         Album: metadata.AlbumName ?? "",
       });
@@ -112,23 +111,33 @@ export async function pickAudioFiles(): Promise<ImportResult> {
 
           musicStore.setRow(ALBUMS_TABLE_ID, albumId, {
             Artist: metadata.Artist ?? "",
-            AlbumName: metadata.AlbumName ?? "",
+            Title: metadata.AlbumName ?? "",
             Artwork: artworkPath ?? "",
           });
         }
       }
 
       const trackID = Crypto.randomUUID();
+      const title = metadata.Title?.trim() || baseName;
 
       musicStore.setRow(SONGS_TABLE_ID, trackID, {
-        Title: metadata.Title?.trim() || baseName,
+        Title: title,
         Artist: metadata.Artist ?? "",
         AlbumName: metadata.AlbumName ?? "",
         AlbumId: albumId ?? "",
         Artwork: artworkPath ?? "",
         File: `${IMPORTS_DIR}/${fileName}`,
+        RecordingId: "",
+        ReleaseId: "",
+        FingerprintHash: "",
       });
       imported++;
+      enqueueTrackIdentification({
+        trackId: trackID,
+        fileUri: destination.uri,
+        hasEmbeddedTitle: Boolean(metadata.Title?.trim()),
+        fallbackTitle: title,
+      });
     } catch (error) {
       console.error(`Failed to import ${asset.name}`, error);
       failed++;
@@ -137,37 +146,3 @@ export async function pickAudioFiles(): Promise<ImportResult> {
 
   return { canceled: false, imported, skipped, failed };
 }
-
-const normalizeAlbumKey = (key: string): string => {
-  return key
-    .normalize("NFC")
-    .trim()
-    .toLowerCase()
-    .replace(/\s+/g, " ")
-    .normalize("NFC");
-};
-
-const BuildAlbumId = async ({
-  Artist,
-  Album,
-}: {
-  Artist: string;
-  Album: string;
-}) => {
-  if (Artist === "" || Album === "") return "";
-  const digest = await Crypto.digestStringAsync(
-    Crypto.CryptoDigestAlgorithm.SHA256,
-    normalizeAlbumKey(Artist + Album),
-  );
-  console.log(digest);
-  return digest;
-};
-
-const handleChromaprintTest = async (file: string) => {
-  try {
-    const result = await FingerprintModule.GetFingerprint(file, 0);
-    console.log(result);
-  } catch (error) {
-    console.error(error);
-  }
-};

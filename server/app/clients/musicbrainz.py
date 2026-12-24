@@ -14,7 +14,9 @@ def _raise_for_status(response: httpx.Response) -> None:
         retry_after = response.headers.get("Retry-After")
         if retry_after is not None:
             headers["Retry-After"] = retry_after
-        raise HTTPException(status_code=429, detail="Upstream rate limit exceeded", headers=headers)
+        raise HTTPException(
+            status_code=429, detail="Upstream rate limit exceeded", headers=headers
+        )
     if 400 <= response.status_code < 600:
         raise HTTPException(status_code=502, detail="Upstream service error")
 
@@ -25,7 +27,9 @@ async def get_recording(
     mbid: str,
 ) -> MusicBrainzRecording:
     if not settings.musicbrainz_user_agent:
-        raise HTTPException(status_code=503, detail="MusicBrainz user agent is not configured")
+        raise HTTPException(
+            status_code=503, detail="MusicBrainz user agent is not configured"
+        )
     try:
         response = await client.get(
             MUSICBRAINZ_RECORDING_URL.format(mbid=mbid),
@@ -36,7 +40,9 @@ async def get_recording(
             },
         )
     except httpx.TimeoutException:
-        raise HTTPException(status_code=504, detail="Upstream request timed out") from None
+        raise HTTPException(
+            status_code=504, detail="Upstream request timed out"
+        ) from None
     except httpx.HTTPError:
         raise HTTPException(status_code=502, detail="Upstream service error") from None
     _raise_for_status(response)
@@ -74,12 +80,18 @@ async def get_recording(
                 date=first.get("date") or None,
             )
 
+        raw_length = payload.get("length")
+        duration_ms = (
+            round(raw_length)
+            if isinstance(raw_length, (int, float)) and not isinstance(raw_length, bool)
+            else None
+        )
         return MusicBrainzRecording(
             id=payload.get("id", "") or "",
             title=payload.get("title", "") or "",
             artists=artists,
             artistCredit=artist_credit,
-            durationMs=payload.get("length"),
+            durationMs=duration_ms,
             album=album,
         )
     except (AttributeError, TypeError, ValueError, ValidationError):

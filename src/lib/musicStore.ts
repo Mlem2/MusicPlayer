@@ -11,6 +11,9 @@ export type SongMetadata = {
   AlbumId: string;
   Artwork: string;
   File: string;
+  RecordingId: string;
+  ReleaseId: string;
+  FingerprintHash: string;
 };
 
 export type AlbumMetadata = {

@@ -6,7 +6,7 @@ Manages the TinyBase + MMKV persisted library, local file/artwork storage, and t
 
 ### `schema.ts` (`schema`)
 TinyBase `TablesSchema` defining two tables:
-- `tracks`: `Title` (string), `Artist` (string, default `""`), `AlbumName` (string, default `""`), `AlbumId` (string, default `""`), `Artwork` (string, default `""`), `File` (string).
+- `tracks`: `Title` (string), `Artist` (string, default `""`), `AlbumName` (string, default `""`), `AlbumId` (string, default `""`), `Artwork` (string, default `""`), `File` (string), `RecordingId` (string, default `""`), `ReleaseId` (string, default `""`), `FingerprintHash` (string, default `""`).
 - `albums`: `Title` (string, default `""`), `Artist` (string, default `""`), `Artwork` (string, default `""`).
 
 ### `musicStore.ts`
@@ -30,8 +30,23 @@ Multi-file import pipeline:
 2. Opens `DocumentPicker.getDocumentAsync` for `audio/mpeg`, `audio/mp4`, `audio/x-m4a`, `audio/aac`, `audio/wav`, `audio/x-wav` (`multiple: true`, `copyToCacheDirectory: true`).
 3. Filters by `ALLOWED_EXTENSIONS` (`.mp3`, `.m4a`, `.aac`, `.wav`); unsupported extensions increment `skipped`.
 4. Copies each file into `Documents/imports/<timestamp>-<index>-<sanitizedName><ext>`.
-5. Calls `MetadataModule.getMetadata(destination.uri)` and (currently for testing) `FingerprintModule.GetFingerprint(destination.uri, 0)`.
-6. Computes `albumId` via `BuildAlbumId({ Artist, Album })`: requires both `Artist` and `Album` non-empty, normalizes (`NFC`, trim, lowercase, collapse whitespace), and hashes `Artist + Album` with SHA-256 (`expo-crypto`).
-7. Upserts the album row in `ALBUMS_TABLE_ID` (persisting artwork via `storeArtwork` if missing) and inserts a UUID track row (`Crypto.randomUUID()`) into `SONGS_TABLE_ID` with `File: "imports/<fileName>"`.
-   - Note: `importAudio.ts` currently writes `AlbumName` when creating a new `albums` row, while `schema.ts` defines `Title` on `albums`. Keep this in mind when reading or migrating album rows.
-8. Returns `{ canceled, imported, skipped, failed }`.
+5. Calls `MetadataModule.getMetadata(destination.uri)`.
+6. Computes `albumId` via `buildAlbumId({ Artist, Album })` from `buildAlbumId.ts`: requires both `Artist` and `Album` non-empty, normalizes (`NFC`, trim, lowercase, collapse whitespace), and hashes `Artist + Album` with SHA-256 (`expo-crypto`).
+7. Upserts the album row in `ALBUMS_TABLE_ID` writing `Title` (not `AlbumName`) and persisting artwork via `storeArtwork` if missing, then inserts a UUID track row (`Crypto.randomUUID()`) into `SONGS_TABLE_ID` with `File: "imports/<fileName>"` and empty `RecordingId`/`ReleaseId`/`FingerprintHash`. `Title` falls back to the filename-derived `baseName` when no embedded title exists.
+8. After inserting the row, enqueues background identification via `enqueueTrackIdentification` (not awaited) with `hasEmbeddedTitle`/`fallbackTitle` so filename-fallback titles remain fillable; import itself never blocks on fingerprinting/network.
+9. Returns `{ canceled, imported, skipped, failed }`.
+
+### `buildAlbumId.ts` (`buildAlbumId`)
+- SHA-256 album key over normalized `Artist + Album` (`NFC`/trim/lowercase/collapsed whitespace); returns `""` when either part is empty or whitespace-only (hash input unchanged otherwise).
+
+### `fingerprintApi.ts` (`lookupAcoustId`, `getMusicBrainzRecording`, `isFingerprintApiConfigured`)
+- Typed client for the `server/` proxy mirroring `server/app/schemas.py` (`AcoustIdLookupRequest`/`Response`, `MusicBrainzRecording`). Base URL from `EXPO_PUBLIC_API_BASE_URL` (see root `.env.example`); unset = `not-configured` without fetch.
+- `fetch` with `AbortController` timeout (default 15s) and typed `ApiResult<T>` errors (`not-configured`/`timeout`/`aborted`/`network`/`http`, with `Retry-After` parsed on 429 as seconds or HTTP-date). No automatic retries.
+
+### `identifyTrack.ts` (`identifyTrack`, `ACOUSTID_MATCH_THRESHOLD`)
+- Pure-ish helper (fingerprint + HTTP only, never throws for expected failures — native result is null-guarded — and no store writes): returns early with `error.kind === "not-configured"` before any native fingerprinting when the API base URL is unset (so no `FingerprintHash` is persisted while unconfigured); otherwise `FingerprintModule.GetFingerprint(fileUri, 0)` → AcoustID lookup → highest-scoring recording with finite `score >= 0.85` → MusicBrainz recording when the AcoustID id is a UUID (AcoustID-only fallback otherwise).
+- Builds a fill-missing-only patch (`Artist`/`AlbumName` only when currently empty; `Title` only when `!hasEmbeddedTitle`) and returns `fingerprintHash`, `recordingId`, `releaseId`, `matched`, `score?`. Failures surface as `error` (`kind`: `fingerprint`/`invalid-fingerprint`/API kind, plus `status`/`message`) instead of silently returning a bare no-match; a failed MusicBrainz lookup with AcoustID fallback sets `warning`.
+
+### `fingerprintQueue.ts` (`enqueueTrackIdentification`)
+- Sequential (concurrency 1) in-memory background worker with queued/in-flight `trackId` dedup; synchronous enqueue, never throws to caller.
+- Per job: reads the TinyBase row, resolves the file URI, runs `identifyTrack`, then **re-reads the fresh row** (returns without writes if it vanished) and bases all patch checks on it. Persists `FingerprintHash` even without a match, applies fill-missing-only `Artist`/`AlbumName`/`Title` (title only when no embedded title and fresh title is empty or still the filename fallback), fills empty `RecordingId`/`ReleaseId`, and links/creates the album (`Title`/`Artist`/`Artwork`) when effective `Artist`+`AlbumName` become known — re-checking track existence before setting `AlbumId`, and filling missing album/track artwork from whichever side has it. `error` (except `not-configured`) and `warning` outcomes are `console.warn`ed with the trackId; unexpected failures likewise, and the queue continues.

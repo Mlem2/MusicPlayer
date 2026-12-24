@@ -59,7 +59,8 @@ generic detail (never leak the secret value). See `.env.example`.
 ### `POST /api/v1/acoustid/lookup`
 
 Request: `{ "fingerprint": "<base64 chromaprint string>", "duration": 215.4 }`
-(upstream duration is rounded to an integer, half-up).
+(upstream duration is rounded to an integer, half-up). Upstream fractional
+recording durations (e.g. `637.333`) are likewise rounded to int seconds.
 
 Response:
 

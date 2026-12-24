@@ -9,7 +9,8 @@
   - [x] Set up proxy backend server.
   - [x] Set up API calls to AcoustID.
   - [x] Set up API calls to MusicBrainz.
-  - [ ] Implement fingerprint fetching.
+  - [x] Live-verify proxy backend with real API keys.
+  - [x] Implement fingerprint fetching.
   - [ ] Implement TagLib.
 
 ## Up Next
@@ -17,6 +18,8 @@
 - [ ] Implement queue for instant track change
   - [ ] iOS.
   - [ ] Android.
+- [ ] Implement background play
+- [ ] Handle OS interruption
 - [ ] Implement album list.
 - [ ] Implement utility buttons.
   - [ ] Shuffle.
@@ -27,6 +30,7 @@
 ## Bugs & Issues
 
 - [ ] Duplicate files on import.
+- [x] Album row writes `AlbumName` instead of `Title` on import.
 
 ## Tech Debt & Ideas
 
