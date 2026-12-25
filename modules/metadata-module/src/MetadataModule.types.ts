@@ -8,4 +8,21 @@ export type TrackMetadata = {
   File?: string;
 };
 
+export type MetadataWritePatch = {
+  Title?: string;
+  Artist?: string;
+  AlbumName?: string;
+};
+
+export type MetadataWriteReason =
+  | "unsupported-format"
+  | "no-changes"
+  | "failed";
+
+export type MetadataWriteResult = {
+  written: boolean;
+  reason?: MetadataWriteReason;
+  message?: string;
+};
+
 export type MetadataModuleEvents = {};

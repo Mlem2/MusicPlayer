@@ -11,7 +11,7 @@
   - [x] Set up API calls to MusicBrainz.
   - [x] Live-verify proxy backend with real API keys.
   - [x] Implement fingerprint fetching.
-  - [ ] Implement TagLib.
+  - [x] Implement TagLib.
 
 ## Up Next
 

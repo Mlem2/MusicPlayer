@@ -1,7 +1,8 @@
 {
   "platforms": ["apple", "android"],
   "apple": {
-    "modules": ["MetadataModule"]
+    "modules": ["MetadataModule"],
+    "podspecPath": "MetadataModule.podspec"
   },
   "android": {
     "modules": ["expo.modules.metadatamodule.MetadataModule"]

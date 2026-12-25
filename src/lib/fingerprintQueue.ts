@@ -8,6 +8,9 @@ import {
 } from "./musicStore";
 import { buildAlbumId } from "./buildAlbumId";
 import { identifyTrack } from "./identifyTrack";
+import MetadataModule from "../../modules/metadata-module/src/MetadataModule";
+import type { MetadataWritePatch } from "../../modules/metadata-module/src/MetadataModule.types";
+import { usePlayerStore } from "../stateStore/usePlayerStore";
 
 export type TrackIdentificationJob = {
   trackId: string;
@@ -24,10 +27,8 @@ const isEmpty = (value: string | undefined | null): boolean =>
   !(value ?? "").trim();
 
 const processJob = async (job: TrackIdentificationJob): Promise<void> => {
-  const initialRow = musicStore.getRow(
-    SONGS_TABLE_ID,
-    job.trackId,
-  ) as SongMetadata | undefined;
+  const initialRow = musicStore.getRow(SONGS_TABLE_ID, job.trackId) as
+    SongMetadata | undefined;
   if (!initialRow) return;
 
   let fileUri = job.fileUri;
@@ -61,10 +62,8 @@ const processJob = async (job: TrackIdentificationJob): Promise<void> => {
   }
 
   // Re-read after the await: all patch checks below use the fresh row.
-  const row = musicStore.getRow(
-    SONGS_TABLE_ID,
-    job.trackId,
-  ) as SongMetadata | undefined;
+  const row = musicStore.getRow(SONGS_TABLE_ID, job.trackId) as
+    SongMetadata | undefined;
   if (!row) return;
 
   if (outcome.fingerprintHash) {
@@ -79,9 +78,17 @@ const processJob = async (job: TrackIdentificationJob): Promise<void> => {
   let effectiveArtist = row.Artist ?? "";
   let effectiveAlbumName = row.AlbumName ?? "";
 
+  const writePatch: MetadataWritePatch = {};
+
   if (isEmpty(row.Artist) && outcome.patch.Artist) {
-    musicStore.setCell(SONGS_TABLE_ID, job.trackId, "Artist", outcome.patch.Artist);
+    musicStore.setCell(
+      SONGS_TABLE_ID,
+      job.trackId,
+      "Artist",
+      outcome.patch.Artist,
+    );
     effectiveArtist = outcome.patch.Artist;
+    writePatch.Artist = outcome.patch.Artist;
   }
 
   if (isEmpty(row.AlbumName) && outcome.patch.AlbumName) {
@@ -92,6 +99,7 @@ const processJob = async (job: TrackIdentificationJob): Promise<void> => {
       outcome.patch.AlbumName,
     );
     effectiveAlbumName = outcome.patch.AlbumName;
+    writePatch.AlbumName = outcome.patch.AlbumName;
   }
 
   if (
@@ -99,7 +107,13 @@ const processJob = async (job: TrackIdentificationJob): Promise<void> => {
     outcome.patch.Title &&
     (isEmpty(row.Title) || row.Title === job.fallbackTitle)
   ) {
-    musicStore.setCell(SONGS_TABLE_ID, job.trackId, "Title", outcome.patch.Title);
+    musicStore.setCell(
+      SONGS_TABLE_ID,
+      job.trackId,
+      "Title",
+      outcome.patch.Title,
+    );
+    writePatch.Title = outcome.patch.Title;
   }
 
   if (outcome.recordingId && isEmpty(row.RecordingId)) {
@@ -131,10 +145,8 @@ const processJob = async (job: TrackIdentificationJob): Promise<void> => {
     });
 
     if (albumId !== "") {
-      const existingAlbum = musicStore.getRow(
-        ALBUMS_TABLE_ID,
-        albumId,
-      ) as AlbumMetadata | undefined;
+      const existingAlbum = musicStore.getRow(ALBUMS_TABLE_ID, albumId) as
+        AlbumMetadata | undefined;
 
       if (!existingAlbum) {
         musicStore.setRow(ALBUMS_TABLE_ID, albumId, {
@@ -159,11 +171,39 @@ const processJob = async (job: TrackIdentificationJob): Promise<void> => {
       }
 
       const latestRow = musicStore.getRow(SONGS_TABLE_ID, job.trackId) as
-        | SongMetadata
-        | undefined;
+        SongMetadata | undefined;
       if (!latestRow) return;
 
       musicStore.setCell(SONGS_TABLE_ID, job.trackId, "AlbumId", albumId);
+    }
+  }
+
+  if (Object.keys(writePatch).length > 0) {
+    // Re-check existence (may have been deleted during album build).
+    const latest = musicStore.getRow(SONGS_TABLE_ID, job.trackId) as
+      SongMetadata | undefined;
+    if (!latest) return;
+
+    const player = usePlayerStore.getState();
+    if (
+      player.currentTrack?.id === job.trackId ||
+      player.pendingTrackId === job.trackId
+    ) {
+      console.warn(`Skipping tag write-back for active track ${job.trackId}`);
+      return;
+    }
+
+    try {
+      const r = await MetadataModule.writeMetadata(fileUri, writePatch);
+      if (
+        !r.written &&
+        r.reason !== "unsupported-format" &&
+        r.reason !== "no-changes"
+      ) {
+        console.warn(job.trackId, r.reason, r.message);
+      }
+    } catch (e) {
+      console.warn(job.trackId, e);
     }
   }
 };
