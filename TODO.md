@@ -12,6 +12,12 @@
   - [x] Live-verify proxy backend with real API keys.
   - [x] Implement fingerprint fetching.
   - [x] Implement TagLib.
+  - [ ] Implement artwork fetching (see `PLAN.md`)
+    - [ ] Add Cover Art Archive proxy endpoints (`server/`).
+    - [ ] Fix empty embedded artwork writing 0-byte files on import.
+    - [ ] Add binary artwork storage helper (`src/lib/artwork.ts`).
+    - [ ] Wire artwork fetching into background queue (new imports only, `500` px).
+    - [ ] Smoke test artwork fetching (iOS and/or Android).
 
 ## Up Next
 
