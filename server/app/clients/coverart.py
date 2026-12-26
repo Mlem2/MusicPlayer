@@ -24,17 +24,23 @@ async def get_cover_art(
             url,
             headers={"User-Agent": settings.musicbrainz_user_agent},
             follow_redirects=True,
+            timeout=settings.cover_art_timeout_seconds,
         ) as response:
             if response.status_code == 404:
                 raise HTTPException(status_code=404, detail="Cover art not found")
-            if response.status_code == 429:
+            if response.status_code in (429, 503):
                 headers = {}
                 retry_after = response.headers.get("Retry-After")
                 if retry_after is not None:
                     headers["Retry-After"] = retry_after
+                detail = (
+                    "Upstream rate limit exceeded"
+                    if response.status_code == 429
+                    else "Upstream service unavailable"
+                )
                 raise HTTPException(
-                    status_code=429,
-                    detail="Upstream rate limit exceeded",
+                    status_code=response.status_code,
+                    detail=detail,
                     headers=headers,
                 )
             if response.status_code >= 400:

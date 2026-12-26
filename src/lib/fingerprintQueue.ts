@@ -11,7 +11,7 @@ import { identifyTrack } from "./identifyTrack";
 import MetadataModule from "../../modules/metadata-module/src/MetadataModule";
 import type { MetadataWritePatch } from "../../modules/metadata-module/src/MetadataModule.types";
 import { usePlayerStore } from "../stateStore/usePlayerStore";
-import { fetchCoverArt } from "./fingerprintApi";
+import { fetchCoverArt, withTransientRetry } from "./fingerprintApi";
 import { storeArtworkBytes } from "./artwork";
 
 const UUID_PATTERN =
@@ -238,10 +238,8 @@ const processJob = async (job: TrackIdentificationJob): Promise<void> => {
           ) {
             return null;
           }
-          const groupResult = await fetchCoverArt(
-            "release-group",
-            effectiveGroupId,
-            { size: 500 },
+          const groupResult = await withTransientRetry(() =>
+            fetchCoverArt("release-group", effectiveGroupId, { size: 500 }),
           );
           if (!groupResult.ok) {
             console.warn(
@@ -261,16 +259,16 @@ const processJob = async (job: TrackIdentificationJob): Promise<void> => {
           // Known-missing release: go straight to the group fallback.
           fetched = await fetchFromGroup();
         } else {
-          const releaseResult = await fetchCoverArt(
-            "release",
-            effectiveReleaseId,
-            { size: 500 },
+          const releaseResult = await withTransientRetry(() =>
+            fetchCoverArt("release", effectiveReleaseId, { size: 500 }),
           );
           if (!releaseResult.ok) {
             console.warn(
               `Cover art fetch failed for track ${job.trackId} (release): ${releaseResult.error.kind}` +
                 `${releaseResult.error.status !== undefined ? ` ${releaseResult.error.status}` : ""} ${releaseResult.error.message}`,
             );
+            // Fall back to release-group without marking the release as 404.
+            fetched = await fetchFromGroup();
           } else if (releaseResult.data) {
             fetched = releaseResult.data;
           } else {

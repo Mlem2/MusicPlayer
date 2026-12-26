@@ -11,7 +11,10 @@ import MetadataModule from "../../modules/metadata-module/src/MetadataModule";
 import * as Crypto from "expo-crypto";
 import { storeArtwork } from "./artwork";
 import { buildAlbumId } from "./buildAlbumId";
-import { enqueueTrackIdentification } from "./fingerprintQueue";
+import {
+  enqueueTrackIdentification,
+  type TrackIdentificationJob,
+} from "./fingerprintQueue";
 
 const IMPORTS_DIR = "imports";
 
@@ -60,6 +63,7 @@ export async function pickAudioFiles(): Promise<ImportResult> {
   }
 
   const directory = getImportsDirectory();
+  const pendingJobs: TrackIdentificationJob[] = [];
   let imported = 0;
   let skipped = 0;
   let failed = 0;
@@ -134,7 +138,7 @@ export async function pickAudioFiles(): Promise<ImportResult> {
         FingerprintHash: "",
       });
       imported++;
-      enqueueTrackIdentification({
+      pendingJobs.push({
         trackId: trackID,
         fileUri: destination.uri,
         hasEmbeddedTitle: Boolean(metadata.Title?.trim()),
@@ -145,6 +149,12 @@ export async function pickAudioFiles(): Promise<ImportResult> {
       console.error(`Failed to import ${asset.name}`, error);
       failed++;
     }
+  }
+
+  // Enqueue after the import loop so file copies / metadata reads do not
+  // overlap with native Chromaprint fingerprinting in a batch.
+  for (const job of pendingJobs) {
+    enqueueTrackIdentification(job);
   }
 
   return { canceled: false, imported, skipped, failed };

@@ -132,6 +132,30 @@ def test_upstream_429_maps_to_429_with_retry_after() -> None:
 
 
 @respx.mock
+def test_upstream_503_maps_to_503_with_retry_after() -> None:
+    respx.get(RELEASE_URL).mock(
+        return_value=httpx.Response(503, headers={"Retry-After": "5"})
+    )
+    with make_client() as client:
+        response = client.get(ROUTE_URL)
+    assert response.status_code == 503
+    assert response.headers.get("Retry-After") == "5"
+
+
+@respx.mock
+def test_cover_art_uses_configured_timeout() -> None:
+    route = respx.get(RELEASE_URL).mock(
+        return_value=httpx.Response(
+            200, content=IMAGE_BYTES, headers={"Content-Type": "image/jpeg"}
+        )
+    )
+    with make_client(make_settings(cover_art_timeout_seconds=27.0)) as client:
+        response = client.get(ROUTE_URL)
+    assert response.status_code == 200
+    assert route.calls.last.request.extensions["timeout"]["read"] == 27.0
+
+
+@respx.mock
 def test_upstream_500_maps_to_502() -> None:
     respx.get(RELEASE_URL).mock(return_value=httpx.Response(500))
     with make_client() as client:

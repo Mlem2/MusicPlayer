@@ -3,6 +3,7 @@ import {
   getMusicBrainzRecording,
   isFingerprintApiConfigured,
   lookupAcoustId,
+  withTransientRetry,
   type AcoustIdRecording,
 } from "./fingerprintApi";
 
@@ -137,7 +138,9 @@ export async function identifyTrack(
     });
   }
 
-  const lookup = await lookupAcoustId({ fingerprint, duration });
+  const lookup = await withTransientRetry(() =>
+    lookupAcoustId({ fingerprint, duration }),
+  );
   if (!lookup.ok) {
     return noMatch(fingerprintHash, {
       kind: lookup.error.kind,
@@ -171,7 +174,9 @@ export async function identifyTrack(
   let warning: string | undefined;
 
   if (UUID_PATTERN.test(acoustidId)) {
-    const mb = await getMusicBrainzRecording(acoustidId);
+    const mb = await withTransientRetry(() =>
+      getMusicBrainzRecording(acoustidId),
+    );
     if (mb.ok) {
       candidate = {
         title: mb.data.title ?? "",

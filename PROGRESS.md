@@ -68,6 +68,7 @@ Detailed progress tracker mirroring [TODO.md](./TODO.md).
 | --- | --- | --- | --- |
 | BUG-1 | Duplicate files on import | not started | — |
 | BUG-2 | Album row writes `AlbumName` instead of `Title` on import | done | Fixed in FP-3.4: `src/lib/importAudio.ts` albums upsert now writes `Title: metadata.AlbumName ?? ""` matching `src/lib/schema.ts`; `fingerprintQueue.ts` album creation also writes `Title`. |
+| BUG-3 | Cover art / identification failures during batch importing | in progress | Implemented 2026-12-26 (pending batch device smoke): server preserves upstream `503` + `Retry-After` in `acoustid.py`, `musicbrainz.py`, `coverart.py`; added `cover_art_timeout_seconds=25.0` and bumped `cover_art_min_interval_seconds=1.0` in `server/app/config.py` + `server/.env.example`; client `fingerprintApi.ts` parses `Retry-After` on `429`/`503`, uses 30s default timeout on `fetchCoverArt`, and exports `withTransientRetry`; `identifyTrack.ts` and `fingerprintQueue.ts` retry transient errors (`timeout`/`network`/`429`/`502`/`503`/`504`) with backoff and fall back to `release-group` on persistent release errors (without recording 404); `importAudio.ts` enqueues jobs after the import loop finishes. Server tests added for `503` + `Retry-After` and `cover_art_timeout_seconds`. |
 
 ## Tech Debt & Ideas
 

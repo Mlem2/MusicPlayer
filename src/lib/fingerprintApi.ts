@@ -1,5 +1,7 @@
 // Typed client for the server/ FastAPI proxy. Mirrors server/app/schemas.py.
 
+import { Platform } from "react-native";
+
 export type AcoustIdLookupRequest = {
   fingerprint: string;
   duration: number;
@@ -59,9 +61,96 @@ export type ApiRequestOptions = {
 };
 
 const DEFAULT_TIMEOUT_MS = 15000;
+const COVER_ART_TIMEOUT_MS = 30000;
+const DEFAULT_MAX_RETRIES = 2;
+const DEFAULT_RETRY_BASE_DELAY_MS = 1000;
+const DEFAULT_RETRY_MAX_DELAY_MS = 10000;
 
-const getBaseUrl = (): string =>
-  (process.env.EXPO_PUBLIC_API_BASE_URL ?? "").trim().replace(/\/+$/, "");
+const RETRYABLE_HTTP_STATUSES = new Set([429, 502, 503, 504]);
+
+const isTransientError = (
+  error: Extract<ApiResult<unknown>, { ok: false }>["error"],
+): boolean => {
+  if (error.kind === "timeout" || error.kind === "network") return true;
+  return (
+    error.kind === "http" &&
+    error.status !== undefined &&
+    RETRYABLE_HTTP_STATUSES.has(error.status)
+  );
+};
+
+const sleepWithSignal = (ms: number, signal?: AbortSignal): Promise<boolean> =>
+  new Promise((resolve) => {
+    if (signal?.aborted) {
+      resolve(false);
+      return;
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve(true);
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      resolve(false);
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+
+export type RetryOptions = {
+  maxRetries?: number;
+  baseDelayMs?: number;
+  maxDelayMs?: number;
+  signal?: AbortSignal;
+};
+
+/**
+ * Retries transient API failures (`timeout`, `network`, HTTP 429/502/503/504)
+ * with exponential backoff, honoring `Retry-After` when present (capped at
+ * `maxDelayMs`). Raw API helpers remain single-attempt.
+ */
+export async function withTransientRetry<T>(
+  operation: () => Promise<ApiResult<T>>,
+  opts?: RetryOptions,
+): Promise<ApiResult<T>> {
+  const maxRetries = opts?.maxRetries ?? DEFAULT_MAX_RETRIES;
+  const baseDelayMs = opts?.baseDelayMs ?? DEFAULT_RETRY_BASE_DELAY_MS;
+  const maxDelayMs = opts?.maxDelayMs ?? DEFAULT_RETRY_MAX_DELAY_MS;
+
+  let attempt = 0;
+  while (true) {
+    const result = await operation();
+    if (result.ok || attempt >= maxRetries || !isTransientError(result.error)) {
+      return result;
+    }
+    const rawDelayMs =
+      result.error.retryAfterSeconds != null
+        ? result.error.retryAfterSeconds * 1000
+        : baseDelayMs * 2 ** attempt;
+    const delayMs = Math.min(maxDelayMs, Math.max(0, rawDelayMs));
+    attempt += 1;
+    const completed = await sleepWithSignal(delayMs, opts?.signal);
+    if (!completed) {
+      return {
+        ok: false,
+        error: { kind: "aborted", message: "Request aborted" },
+      };
+    }
+  }
+}
+
+const getBaseUrl = (): string => {
+  const raw = (process.env.EXPO_PUBLIC_API_BASE_URL ?? "")
+    .trim()
+    .replace(/\/+$/, "");
+  // Android emulator maps 10.0.2.2 to the host loopback; localhost stays untouched on iOS.
+  if (Platform.OS === "android" && __DEV__) {
+    return raw.replace(
+      /^(https?:\/\/)(?:localhost|127\.0\.0\.1)(?=[:/]|$)/i,
+      "$110.0.2.2",
+    );
+  }
+  return raw;
+};
 
 export const isFingerprintApiConfigured = (): boolean => getBaseUrl() !== "";
 
@@ -193,7 +282,7 @@ async function request<T>(
   return fetchWithTimeout(path, init, opts, async (response) => {
     if (!response.ok) {
       const retryAfterSeconds =
-        response.status === 429
+        response.status === 429 || response.status === 503
           ? parseRetryAfterSeconds(response.headers.get("Retry-After"))
           : null;
       const detail = await extractDetail(response);
@@ -234,15 +323,19 @@ export const fetchCoverArt = async (
 ): Promise<ApiResult<{ bytes: Uint8Array; contentType: string } | null>> => {
   const size = opts?.size ?? 500;
   const path = `/api/v1/coverart/${kind}/${encodeURIComponent(mbid)}?size=${size}`;
+  const effectiveOpts: ApiRequestOptions =
+    opts?.timeoutMs !== undefined
+      ? opts
+      : { ...opts, timeoutMs: COVER_ART_TIMEOUT_MS };
 
-  return fetchWithTimeout(path, { method: "GET" }, opts, async (response) => {
+  return fetchWithTimeout(path, { method: "GET" }, effectiveOpts, async (response) => {
     if (response.status === 404) {
       return { ok: true, data: null };
     }
 
     if (!response.ok) {
       const retryAfterSeconds =
-        response.status === 429
+        response.status === 429 || response.status === 503
           ? parseRetryAfterSeconds(response.headers.get("Retry-After"))
           : null;
       const detail = await extractDetail(response);

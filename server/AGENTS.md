@@ -43,10 +43,11 @@ server/
 | `ACOUSTID_API_KEY` | `POST /api/v1/acoustid/lookup` | `""` (endpoint returns 503 until set) |
 | `MUSICBRAINZ_USER_AGENT` | `GET /api/v1/musicbrainz/recording/{mbid}` and both coverart endpoints | `""` (endpoint returns 503 until set) |
 | `ALLOWED_ORIGINS` | CORS (optional; comma-separated) | `*` |
-| `UPSTREAM_TIMEOUT_SECONDS` | upstream timeout | `10` |
+| `UPSTREAM_TIMEOUT_SECONDS` | upstream timeout (AcoustID / MusicBrainz) | `10` |
+| `COVER_ART_TIMEOUT_SECONDS` | Cover Art Archive timeout (incl. `307` redirect to archive.org) | `25` |
 | `ACOUSTID_MIN_INTERVAL_SECONDS` | AcoustID rate limit (~3 req/s guideline) | `0.34` |
 | `MUSICBRAINZ_MIN_INTERVAL_SECONDS` | MusicBrainz rate limit (1 req/s) | `1.1` |
-| `COVER_ART_MIN_INTERVAL_SECONDS` | Cover Art Archive rate limit | `0.5` |
+| `COVER_ART_MIN_INTERVAL_SECONDS` | Cover Art Archive rate limit | `1.0` |
 | `COVER_ART_MAX_BYTES` | Cover Art Archive max response size | `5242880` (5 MiB) |
 
 Config is **required-on-use, not on boot**: the app boots and `/health` works with
@@ -139,7 +140,7 @@ upstream body, API key, or user-agent is ever leaked.
 | --- | --- |
 | Missing required config for the endpoint | 503 |
 | Upstream Cover Art Archive 404 (no front cover) | 404 (passthrough, generic detail) |
-| Upstream 429 | 429 (`Retry-After` header preserved when upstream sends one) |
+| Upstream 429 / 503 | 429 / 503 (`Retry-After` header preserved when upstream sends one) |
 | Upstream timeout (`httpx.TimeoutException`) | 504 |
 | Other upstream HTTP errors / 4xx / 5xx / non-`ok` AcoustID status | 502 |
 | Invalid input (blank fingerprint, `duration <= 0`, non-UUID MBID, invalid coverart `size`) | 422 |
