@@ -55,5 +55,74 @@ public class MetadataModule: Module {
 
       return result
     }
+
+    AsyncFunction("writeMetadata") { (source: String, patch: [String: String?]) async -> [String: Any] in
+      func trimmed(_ value: String?) -> String? {
+        guard let value else { return nil }
+        let t = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        return t.isEmpty ? nil : t
+      }
+
+      let title = trimmed(patch["Title"] ?? nil)
+      let artist = trimmed(patch["Artist"] ?? nil)
+      let albumName = trimmed(patch["AlbumName"] ?? nil)
+
+      if title == nil && artist == nil && albumName == nil {
+        return ["written": false, "reason": "no-changes"]
+      }
+
+      let url: URL
+      if let fileURL = URL(string: source), fileURL.isFileURL {
+        url = fileURL
+      } else if source.hasPrefix("/") {
+        url = URL(fileURLWithPath: source)
+      } else {
+        return ["written": false, "reason": "failed", "message": "Invalid URL"]
+      }
+
+      return await Task.detached(priority: .utility) { () -> [String: Any] in
+        let fm = FileManager.default
+        guard fm.fileExists(atPath: url.path) else {
+          return ["written": false, "reason": "failed", "message": "File not found"]
+        }
+
+        if url.pathExtension.lowercased() == "aac" {
+          return ["written": false, "reason": "unsupported-format"]
+        }
+
+        let ext = url.pathExtension
+        let tempURL = url.deletingLastPathComponent()
+          .appendingPathComponent(".\(UUID().uuidString).\(ext)")
+        defer { try? fm.removeItem(at: tempURL) }
+
+        do {
+          try fm.copyItem(at: url, to: tempURL)
+        } catch {
+          return ["written": false, "reason": "failed", "message": error.localizedDescription]
+        }
+
+        let result = TagLibBridge.writeMetadata(
+          atPath: tempURL.path,
+          title: title,
+          artist: artist,
+          albumName: albumName
+        )
+
+        guard let written = result["written"] as? Bool, written else {
+          var out: [String: Any] = ["written": false]
+          if let reason = result["reason"] as? String { out["reason"] = reason }
+          if let message = result["message"] as? String { out["message"] = message }
+          return out
+        }
+
+        do {
+          _ = try fm.replaceItemAt(url, withItemAt: tempURL)
+        } catch {
+          return ["written": false, "reason": "failed", "message": error.localizedDescription]
+        }
+
+        return ["written": true]
+      }.value
+    }
   }
 }

@@ -1,0 +1,222 @@
+// Typed client for the server/ FastAPI proxy. Mirrors server/app/schemas.py.
+
+export type AcoustIdLookupRequest = {
+  fingerprint: string;
+  duration: number;
+};
+
+export type AcoustIdRecording = {
+  id: string;
+  title: string;
+  artists: string[];
+  duration: number | null;
+};
+
+export type AcoustIdResult = {
+  id: string;
+  score: number;
+  recordings: AcoustIdRecording[];
+};
+
+export type AcoustIdLookupResponse = {
+  results: AcoustIdResult[];
+};
+
+export type MusicBrainzAlbum = {
+  releaseId: string;
+  title: string;
+  date: string | null;
+};
+
+export type MusicBrainzRecording = {
+  id: string;
+  title: string;
+  artists: string[];
+  artistCredit: string;
+  durationMs: number | null;
+  album: MusicBrainzAlbum | null;
+};
+
+export type ApiErrorKind =
+  | "not-configured"
+  | "timeout"
+  | "aborted"
+  | "network"
+  | "http";
+
+export type ApiResult<T> =
+  | { ok: true; data: T }
+  | {
+      ok: false;
+      error: {
+        kind: ApiErrorKind;
+        status?: number;
+        retryAfterSeconds?: number | null;
+        message: string;
+      };
+    };
+
+export type ApiRequestOptions = {
+  timeoutMs?: number;
+  signal?: AbortSignal;
+};
+
+const DEFAULT_TIMEOUT_MS = 15000;
+
+const getBaseUrl = (): string =>
+  (process.env.EXPO_PUBLIC_API_BASE_URL ?? "")
+    .trim()
+    .replace(/\/+$/, "");
+
+export const isFingerprintApiConfigured = (): boolean => getBaseUrl() !== "";
+
+const parseRetryAfterSeconds = (header: string | null): number | null => {
+  if (!header) return null;
+  const value = header.trim();
+  if (!value) return null;
+  const seconds = Number(value);
+  if (Number.isFinite(seconds) && seconds >= 0) return seconds;
+  const dateMs = Date.parse(value);
+  if (Number.isFinite(dateMs)) {
+    return Math.max(0, Math.round((dateMs - Date.now()) / 1000));
+  }
+  return null;
+};
+
+const genericHttpMessage = (status: number): string =>
+  `Request failed (${status})`;
+
+const extractDetail = async (
+  response: Response,
+): Promise<string | null> => {
+  try {
+    const body: unknown = await response.json();
+    if (
+      body !== null &&
+      typeof body === "object" &&
+      "detail" in body &&
+      typeof (body as { detail: unknown }).detail === "string"
+    ) {
+      const detail = (body as { detail: string }).detail.trim();
+      return detail ? detail.slice(0, 200) : null;
+    }
+  } catch {
+    // No JSON body; fall back to a generic message.
+  }
+  return null;
+};
+
+async function request<T>(
+  path: string,
+  init: RequestInit,
+  opts?: ApiRequestOptions,
+): Promise<ApiResult<T>> {
+  if (opts?.signal?.aborted) {
+    return {
+      ok: false,
+      error: { kind: "aborted", message: "Request aborted" },
+    };
+  }
+
+  const baseUrl = getBaseUrl();
+  if (!baseUrl) {
+    return {
+      ok: false,
+      error: {
+        kind: "not-configured",
+        message: "EXPO_PUBLIC_API_BASE_URL is not set",
+      },
+    };
+  }
+
+  const timeoutMs = opts?.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+  const controller = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+
+  const callerSignal = opts?.signal;
+  const onCallerAbort = () => controller.abort();
+  if (callerSignal) {
+    if (callerSignal.aborted) {
+      controller.abort();
+    } else {
+      callerSignal.addEventListener("abort", onCallerAbort, { once: true });
+    }
+  }
+
+  try {
+    const response = await fetch(`${baseUrl}${path}`, {
+      ...init,
+      signal: controller.signal,
+    });
+
+    if (!response.ok) {
+      const retryAfterSeconds =
+        response.status === 429
+          ? parseRetryAfterSeconds(response.headers.get("Retry-After"))
+          : null;
+      const detail = await extractDetail(response);
+      return {
+        ok: false,
+        error: {
+          kind: "http",
+          status: response.status,
+          retryAfterSeconds,
+          message: detail ?? genericHttpMessage(response.status),
+        },
+      };
+    }
+
+    return { ok: true, data: (await response.json()) as T };
+  } catch (error) {
+    if (timedOut) {
+      return {
+        ok: false,
+        error: { kind: "timeout", message: "Request timed out" },
+      };
+    }
+    if (callerSignal?.aborted) {
+      return {
+        ok: false,
+        error: { kind: "aborted", message: "Request aborted" },
+      };
+    }
+    return {
+      ok: false,
+      error: {
+        kind: "network",
+        message: error instanceof Error ? error.message.slice(0, 200) : "Network error",
+      },
+    };
+  } finally {
+    clearTimeout(timer);
+    callerSignal?.removeEventListener("abort", onCallerAbort);
+  }
+}
+
+export const lookupAcoustId = (
+  req: AcoustIdLookupRequest,
+  opts?: ApiRequestOptions,
+): Promise<ApiResult<AcoustIdLookupResponse>> =>
+  request<AcoustIdLookupResponse>(
+    "/api/v1/acoustid/lookup",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(req),
+    },
+    opts,
+  );
+
+export const getMusicBrainzRecording = (
+  mbid: string,
+  opts?: ApiRequestOptions,
+): Promise<ApiResult<MusicBrainzRecording>> =>
+  request<MusicBrainzRecording>(
+    `/api/v1/musicbrainz/recording/${encodeURIComponent(mbid)}`,
+    { method: "GET" },
+    opts,
+  );
