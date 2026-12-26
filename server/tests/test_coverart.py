@@ -1,4 +1,5 @@
 import httpx
+import pytest
 import respx
 from fastapi.testclient import TestClient
 
@@ -81,6 +82,36 @@ def test_release_group_200() -> None:
     assert route.calls.last.request.url.path == f"/release-group/{MBID}/front-500.jpg"
 
 
+@pytest.mark.parametrize("size", [250, 500, 1200])
+@respx.mock
+def test_release_explicit_size_200(size: int) -> None:
+    upstream_url = f"https://coverartarchive.org/release/{MBID}/front-{size}.jpg"
+    route = respx.get(upstream_url).mock(
+        return_value=httpx.Response(
+            200, content=IMAGE_BYTES, headers={"Content-Type": "image/jpeg"}
+        )
+    )
+    with make_client() as client:
+        response = client.get(ROUTE_URL, params={"size": size})
+    assert response.status_code == 200
+    assert response.content == IMAGE_BYTES
+    assert route.calls.last.request.url.path == f"/release/{MBID}/front-{size}.jpg"
+
+
+@respx.mock
+def test_release_group_explicit_size_500_200() -> None:
+    route = respx.get(RELEASE_GROUP_URL).mock(
+        return_value=httpx.Response(
+            200, content=IMAGE_BYTES, headers={"Content-Type": "image/jpeg"}
+        )
+    )
+    with make_client() as client:
+        response = client.get(ROUTE_GROUP_URL, params={"size": 500})
+    assert response.status_code == 200
+    assert response.content == IMAGE_BYTES
+    assert route.calls.last.request.url.path == f"/release-group/{MBID}/front-500.jpg"
+
+
 @respx.mock
 def test_upstream_404_maps_to_404() -> None:
     respx.get(RELEASE_URL).mock(return_value=httpx.Response(404))
@@ -135,9 +166,10 @@ def test_invalid_mbid_rejected() -> None:
     assert response.status_code == 422
 
 
-def test_invalid_size_rejected() -> None:
+@pytest.mark.parametrize("size", [999, "abc", ""])
+def test_invalid_size_rejected(size: int | str) -> None:
     with make_client() as client:
-        response = client.get(ROUTE_URL, params={"size": 999})
+        response = client.get(ROUTE_URL, params={"size": size})
     assert response.status_code == 422
 
 
