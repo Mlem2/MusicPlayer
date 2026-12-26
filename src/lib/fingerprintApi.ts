@@ -39,11 +39,7 @@ export type MusicBrainzRecording = {
 };
 
 export type ApiErrorKind =
-  | "not-configured"
-  | "timeout"
-  | "aborted"
-  | "network"
-  | "http";
+  "not-configured" | "timeout" | "aborted" | "network" | "http";
 
 export type ApiResult<T> =
   | { ok: true; data: T }
@@ -65,9 +61,7 @@ export type ApiRequestOptions = {
 const DEFAULT_TIMEOUT_MS = 15000;
 
 const getBaseUrl = (): string =>
-  (process.env.EXPO_PUBLIC_API_BASE_URL ?? "")
-    .trim()
-    .replace(/\/+$/, "");
+  (process.env.EXPO_PUBLIC_API_BASE_URL ?? "").trim().replace(/\/+$/, "");
 
 export const isFingerprintApiConfigured = (): boolean => getBaseUrl() !== "";
 
@@ -87,9 +81,7 @@ const parseRetryAfterSeconds = (header: string | null): number | null => {
 const genericHttpMessage = (status: number): string =>
   `Request failed (${status})`;
 
-const extractDetail = async (
-  response: Response,
-): Promise<string | null> => {
+const extractDetail = async (response: Response): Promise<string | null> => {
   try {
     const body: unknown = await response.json();
     if (
@@ -181,7 +173,10 @@ async function fetchWithTimeout<T>(
       ok: false,
       error: {
         kind: "network",
-        message: error instanceof Error ? error.message.slice(0, 200) : "Network error",
+        message:
+          error instanceof Error
+            ? error.message.slice(0, 200)
+            : "Network error",
       },
     };
   } finally {
@@ -236,9 +231,7 @@ export const fetchCoverArt = async (
   kind: "release" | "release-group",
   mbid: string,
   opts?: ApiRequestOptions & { size?: 250 | 500 | 1200 },
-): Promise<
-  ApiResult<{ bytes: Uint8Array; contentType: string } | null>
-> => {
+): Promise<ApiResult<{ bytes: Uint8Array; contentType: string } | null>> => {
   const size = opts?.size ?? 500;
   const path = `/api/v1/coverart/${kind}/${encodeURIComponent(mbid)}?size=${size}`;
 

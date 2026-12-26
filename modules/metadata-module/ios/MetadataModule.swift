@@ -66,8 +66,9 @@ public class MetadataModule: Module {
       let title = trimmed(patch["Title"] ?? nil)
       let artist = trimmed(patch["Artist"] ?? nil)
       let albumName = trimmed(patch["AlbumName"] ?? nil)
+      let artworkPathTrimmed = trimmed(patch["ArtworkPath"] ?? nil)
 
-      if title == nil && artist == nil && albumName == nil {
+      if title == nil && artist == nil && albumName == nil && artworkPathTrimmed == nil {
         return ["written": false, "reason": "no-changes"]
       }
 
@@ -78,6 +79,17 @@ public class MetadataModule: Module {
         url = URL(fileURLWithPath: source)
       } else {
         return ["written": false, "reason": "failed", "message": "Invalid URL"]
+      }
+
+      var artworkPath: String? = nil
+      if let artworkTrimmed = artworkPathTrimmed {
+        if let artworkURL = URL(string: artworkTrimmed), artworkURL.isFileURL {
+          artworkPath = artworkURL.path
+        } else if artworkTrimmed.hasPrefix("/") {
+          artworkPath = URL(fileURLWithPath: artworkTrimmed).path
+        } else {
+          return ["written": false, "reason": "failed", "message": "Invalid artwork URL"]
+        }
       }
 
       return await Task.detached(priority: .utility) { () -> [String: Any] in
@@ -105,7 +117,8 @@ public class MetadataModule: Module {
           atPath: tempURL.path,
           title: title,
           artist: artist,
-          albumName: albumName
+          albumName: albumName,
+          artworkPath: artworkPath
         )
 
         guard let written = result["written"] as? Bool, written else {

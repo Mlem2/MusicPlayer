@@ -18,6 +18,8 @@
     - [x] Add binary artwork storage helper (`src/lib/artwork.ts`).
     - [x] Wire artwork fetching into background queue (new imports only, `500` px).
     - [x] Fix cover art `size` query param 422 (Literal -> IntEnum) in `server/`.
+    - [x] Embed artwork into MP3 files (TagLib ID3v2 APIC).
+    - [x] Smoke test MP3 APIC embedding (iOS and/or Android).
     - [ ] Smoke test artwork fetching (iOS and/or Android).
 
 ## Up Next
@@ -37,6 +39,7 @@
 ## Bugs & Issues
 
 - [ ] Duplicate files on import.
+- [ ] Cover art is not fetched in batch importing
 - [x] Album row writes `AlbumName` instead of `Title` on import.
 
 ## Tech Debt & Ideas

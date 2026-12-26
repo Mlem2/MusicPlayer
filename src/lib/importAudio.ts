@@ -138,6 +138,7 @@ export async function pickAudioFiles(): Promise<ImportResult> {
         trackId: trackID,
         fileUri: destination.uri,
         hasEmbeddedTitle: Boolean(metadata.Title?.trim()),
+        hasEmbeddedArtwork: Boolean(metadata.Artwork?.trim()),
         fallbackTitle: title,
       });
     } catch (error) {

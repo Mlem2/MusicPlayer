@@ -55,8 +55,9 @@ class MetadataModule : Module() {
             val title = trimmed("Title")
             val artist = trimmed("Artist")
             val albumName = trimmed("AlbumName")
+            val artworkPath = trimmed("ArtworkPath")
 
-            if (title == null && artist == null && albumName == null) {
+            if (title == null && artist == null && albumName == null && artworkPath == null) {
                 return@AsyncFunction mapOf<String, Any>(
                     "written" to false,
                     "reason" to "no-changes",
@@ -75,6 +76,24 @@ class MetadataModule : Module() {
                     "reason" to "failed",
                     "message" to (e.message ?: "Invalid URL"),
                 )
+            }
+
+            val artworkResolvedPath: String? = if (artworkPath == null) {
+                null
+            } else {
+                try {
+                    resolveUri(artworkPath).path ?: return@AsyncFunction mapOf<String, Any>(
+                        "written" to false,
+                        "reason" to "failed",
+                        "message" to "Invalid artwork URL",
+                    )
+                } catch (e: Exception) {
+                    return@AsyncFunction mapOf<String, Any>(
+                        "written" to false,
+                        "reason" to "failed",
+                        "message" to "Invalid artwork URL",
+                    )
+                }
             }
 
             if (!target.exists() || !target.isFile) {
@@ -103,6 +122,7 @@ class MetadataModule : Module() {
                     title?.toByteArray(Charsets.UTF_8),
                     artist?.toByteArray(Charsets.UTF_8),
                     albumName?.toByteArray(Charsets.UTF_8),
+                    artworkResolvedPath?.toByteArray(Charsets.UTF_8),
                 )
 
                 when {
@@ -113,6 +133,10 @@ class MetadataModule : Module() {
                     result == "UNSUPPORTED" -> mapOf<String, Any>(
                         "written" to false,
                         "reason" to "unsupported-format",
+                    )
+                    result == "NO_CHANGES" -> mapOf<String, Any>(
+                        "written" to false,
+                        "reason" to "no-changes",
                     )
                     result.startsWith("ERROR:") -> mapOf<String, Any>(
                         "written" to false,

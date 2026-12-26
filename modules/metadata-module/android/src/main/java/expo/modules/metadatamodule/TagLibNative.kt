@@ -10,5 +10,6 @@ internal object TagLibNative {
         titleUtf8: ByteArray?,
         artistUtf8: ByteArray?,
         albumUtf8: ByteArray?,
+        artworkPathUtf8: ByteArray?,
     ): String
 }

@@ -24,6 +24,7 @@ export type TrackIdentificationJob = {
   trackId: string;
   fileUri: string;
   hasEmbeddedTitle: boolean;
+  hasEmbeddedArtwork: boolean;
   fallbackTitle: string;
 };
 
@@ -203,7 +204,12 @@ const processJob = async (job: TrackIdentificationJob): Promise<void> => {
         AlbumMetadata | undefined;
       if (albumRow && !isEmpty(albumRow.Artwork)) {
         const albumArtwork = albumRow.Artwork ?? "";
-        musicStore.setCell(SONGS_TABLE_ID, job.trackId, "Artwork", albumArtwork);
+        musicStore.setCell(
+          SONGS_TABLE_ID,
+          job.trackId,
+          "Artwork",
+          albumArtwork,
+        );
         usePlayerStore
           .getState()
           .updateCurrentTrackArtwork(job.trackId, albumArtwork);
@@ -285,8 +291,7 @@ const processJob = async (job: TrackIdentificationJob): Promise<void> => {
           if (!preWriteTrack) return;
           const preWriteAlbum = !isEmpty(effectiveAlbumId)
             ? (musicStore.getRow(ALBUMS_TABLE_ID, effectiveAlbumId) as
-                | AlbumMetadata
-                | undefined)
+                AlbumMetadata | undefined)
             : undefined;
           const trackArtworkEmpty = isEmpty(preWriteTrack.Artwork);
           const albumArtwork = preWriteAlbum?.Artwork ?? "";
@@ -364,10 +369,21 @@ const processJob = async (job: TrackIdentificationJob): Promise<void> => {
       }
     }
   } catch (error) {
-    console.warn(
-      `Cover art fetching failed for track ${job.trackId}`,
-      error,
-    );
+    console.warn(`Cover art fetching failed for track ${job.trackId}`, error);
+  }
+
+  // Embed artwork in the same write as any text fields below.
+  {
+    const latestArtworkRow = musicStore.getRow(SONGS_TABLE_ID, job.trackId) as
+      SongMetadata | undefined;
+    if (!latestArtworkRow) return;
+    if (
+      !job.hasEmbeddedArtwork &&
+      !isEmpty(latestArtworkRow.Artwork) &&
+      fileUri.toLowerCase().endsWith(".mp3")
+    ) {
+      writePatch.ArtworkPath = latestArtworkRow.Artwork;
+    }
   }
 
   if (Object.keys(writePatch).length > 0) {

@@ -12,6 +12,7 @@ export type MetadataWritePatch = {
   Title?: string;
   Artist?: string;
   AlbumName?: string;
+  ArtworkPath?: string;
 };
 
 export type MetadataWriteReason =
