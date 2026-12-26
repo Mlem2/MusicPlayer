@@ -33,7 +33,7 @@ async def get_recording(
     try:
         response = await client.get(
             MUSICBRAINZ_RECORDING_URL.format(mbid=mbid),
-            params={"inc": "artists releases", "fmt": "json"},
+            params={"inc": "artists releases release-groups", "fmt": "json"},
             headers={
                 "User-Agent": settings.musicbrainz_user_agent,
                 "Accept": "application/json",
@@ -74,8 +74,11 @@ async def get_recording(
         releases = payload.get("releases") or []
         if releases:
             first = releases[0]
+            rg = first.get("release-group")
+            rg_id = rg.get("id") if isinstance(rg, dict) else None
             album = MusicBrainzAlbum(
                 releaseId=first.get("id", "") or "",
+                releaseGroupId=rg_id or None,
                 title=first.get("title", "") or "",
                 date=first.get("date") or None,
             )

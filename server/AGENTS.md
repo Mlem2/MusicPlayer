@@ -1,7 +1,8 @@
 # server/AGENTS.md
 
-FastAPI proxy backend for MyMusicPlayer. This iteration proxies **AcoustID** and
-**MusicBrainz** only, keeping their API keys server-side. Cloudflare R2, accounts,
+FastAPI proxy backend for MyMusicPlayer. This iteration proxies **AcoustID**,
+**MusicBrainz**, and **Cover Art Archive** (via the MusicBrainz user agent),
+keeping their API keys server-side. Cloudflare R2, accounts,
 and file syncing are out of scope. Deployed to Heroku (via `server/` as the app
 root); for local testing use `heroku local`. Never commit secrets (`.env`).
 
@@ -25,11 +26,13 @@ server/
 │   ├── clients/
 │   │   ├── rate_limit.py # asyncio.Lock + monotonic clock min-interval limiter
 │   │   ├── acoustid.py   # POST https://api.acoustid.org/v2/lookup (form-encoded)
-│   │   └── musicbrainz.py # GET https://musicbrainz.org/ws/2/recording/{mbid}
+│   │   ├── musicbrainz.py # GET https://musicbrainz.org/ws/2/recording/{mbid}
+│   │   └── coverart.py   # GET https://coverartarchive.org/{kind}/{mbid}/front-{size}.jpg (streamed)
 │   └── routers/
 │       ├── health.py     # GET /health
 │       ├── acoustid.py   # POST /api/v1/acoustid/lookup
-│       └── musicbrainz.py # GET /api/v1/musicbrainz/recording/{mbid}
+│       ├── musicbrainz.py # GET /api/v1/musicbrainz/recording/{mbid}
+│       └── coverart.py   # GET /api/v1/coverart/release/{mbid}, GET /api/v1/coverart/release-group/{mbid}
 └── tests/                # pytest, mocked HTTP via respx (no network, no live keys)
 ```
 
@@ -38,11 +41,13 @@ server/
 | Name | Required for | Default |
 | --- | --- | --- |
 | `ACOUSTID_API_KEY` | `POST /api/v1/acoustid/lookup` | `""` (endpoint returns 503 until set) |
-| `MUSICBRAINZ_USER_AGENT` | `GET /api/v1/musicbrainz/recording/{mbid}` | `""` (endpoint returns 503 until set) |
+| `MUSICBRAINZ_USER_AGENT` | `GET /api/v1/musicbrainz/recording/{mbid}` and both coverart endpoints | `""` (endpoint returns 503 until set) |
 | `ALLOWED_ORIGINS` | CORS (optional; comma-separated) | `*` |
 | `UPSTREAM_TIMEOUT_SECONDS` | upstream timeout | `10` |
 | `ACOUSTID_MIN_INTERVAL_SECONDS` | AcoustID rate limit (~3 req/s guideline) | `0.34` |
 | `MUSICBRAINZ_MIN_INTERVAL_SECONDS` | MusicBrainz rate limit (1 req/s) | `1.1` |
+| `COVER_ART_MIN_INTERVAL_SECONDS` | Cover Art Archive rate limit | `0.5` |
+| `COVER_ART_MAX_BYTES` | Cover Art Archive max response size | `5242880` (5 MiB) |
 
 Config is **required-on-use, not on boot**: the app boots and `/health` works with
 no secrets. Calling an endpoint whose key/user-agent is unset returns 503 with a
@@ -81,11 +86,13 @@ Response:
 ### `GET /api/v1/musicbrainz/recording/{mbid}`
 
 `mbid` must be a UUID (invalid values get 422). Sends the configured
-`User-Agent` header plus `fmt=json` and `inc=artists+releases` upstream.
+`User-Agent` header plus `fmt=json` and `inc=artists+releases+release-groups` upstream.
 
 Response (`album` is `null` when the recording has no releases, and is
 otherwise the first entry of upstream `releases`; `album.date` is `null` when
-that release has no date; `durationMs` is `null` when upstream has no `length`):
+that release has no date; `album.releaseGroupId` is the `id` of the first
+release's embedded `release-group`, or `null` when absent; `durationMs` is
+`null` when upstream has no `length`):
 
 ```json
 {
@@ -94,12 +101,26 @@ that release has no date; `durationMs` is `null` when upstream has no `length`):
   "artists": ["Artist Name"],
   "artistCredit": "Artist Name",
   "durationMs": 215000,
-  "album": { "releaseId": "musicbrainz-release-mbid", "title": "Album Title", "date": "2020-01-01" }
+  "album": { "releaseId": "musicbrainz-release-mbid", "releaseGroupId": "musicbrainz-release-group-mbid", "title": "Album Title", "date": "2020-01-01" }
 }
 ```
 
-There are no other endpoints: no combined `/identify`, no MusicBrainz release
-lookup, and no Cover Art Archive endpoint in v1.
+### `GET /api/v1/coverart/release/{mbid}` and `GET /api/v1/coverart/release-group/{mbid}`
+
+`mbid` must be a UUID (invalid values get 422). Optional `size` query param
+must be `250`, `500`, or `1200` (default `500`; invalid values get 422).
+Requires `MUSICBRAINZ_USER_AGENT` (503 when unset, before any limiter/upstream
+call) and is rate-limited by `cover_art_limiter`. Proxies the Cover Art Archive
+`front-{size}.jpg` image upstream (following its 307 redirects to archive.org),
+verifying the final response is an image within `cover_art_max_bytes`.
+
+Response: raw image bytes with the upstream image `Content-Type` and
+`Cache-Control: public, max-age=86400`. Upstream 404 (no front cover for that
+MBID) maps to 404 with generic detail — this is an expected outcome clients
+treat as "no artwork", not a server error.
+
+There are no other endpoints: no combined `/identify` and no MusicBrainz
+release lookup.
 
 ## Rate limits
 
@@ -117,10 +138,11 @@ upstream body, API key, or user-agent is ever leaked.
 | Condition | Status |
 | --- | --- |
 | Missing required config for the endpoint | 503 |
+| Upstream Cover Art Archive 404 (no front cover) | 404 (passthrough, generic detail) |
 | Upstream 429 | 429 (`Retry-After` header preserved when upstream sends one) |
 | Upstream timeout (`httpx.TimeoutException`) | 504 |
 | Other upstream HTTP errors / 4xx / 5xx / non-`ok` AcoustID status | 502 |
-| Invalid input (blank fingerprint, `duration <= 0`, non-UUID MBID) | 422 |
+| Invalid input (blank fingerprint, `duration <= 0`, non-UUID MBID, invalid coverart `size`) | 422 |
 
 ## Local run
 

@@ -45,7 +45,14 @@ def test_recording_normalized_and_request_headers() -> None:
                     {"artist": {"name": "Artist A"}, "joinphrase": " & "},
                     {"artist": {"name": "Artist B"}, "joinphrase": ""},
                 ],
-                "releases": [{"id": "rel-1", "title": "Album Title", "date": "2020-01-01"}],
+                "releases": [
+                    {
+                        "id": "rel-1",
+                        "title": "Album Title",
+                        "date": "2020-01-01",
+                        "release-group": {"id": "123e4567-e89b-12d3-a456-426614174001"},
+                    }
+                ],
             },
         )
     )
@@ -58,13 +65,18 @@ def test_recording_normalized_and_request_headers() -> None:
         "artists": ["Artist A", "Artist B"],
         "artistCredit": "Artist A & Artist B",
         "durationMs": 215000,
-        "album": {"releaseId": "rel-1", "title": "Album Title", "date": "2020-01-01"},
+        "album": {
+            "releaseId": "rel-1",
+            "releaseGroupId": "123e4567-e89b-12d3-a456-426614174001",
+            "title": "Album Title",
+            "date": "2020-01-01",
+        },
     }
     request = route.calls.last.request
     assert request.headers["User-Agent"] == "MyMusicPlayer/1.0 ( contact@example.com )"
     assert request.headers["Accept"] == "application/json"
     assert request.url.params["fmt"] == "json"
-    assert request.url.params["inc"] == "artists releases"
+    assert request.url.params["inc"] == "artists releases release-groups"
 
 
 @respx.mock

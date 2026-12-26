@@ -32,6 +32,7 @@ type PlayerState = {
   ) => void;
   setPlaybackState: (isPlaying: boolean) => void;
   setProgress: (position: number, duration: number) => void;
+  updateCurrentTrackArtwork: (trackId: string, artworkPath: string) => void;
 };
 
 export const usePlayerStore = create<PlayerState>()((set, get) => ({
@@ -105,5 +106,12 @@ export const usePlayerStore = create<PlayerState>()((set, get) => ({
       progress,
       duration: duration > 0 ? duration : state.duration,
     }));
+  },
+
+  updateCurrentTrackArtwork: (trackId, artworkPath) => {
+    if (!trackId || !artworkPath) return;
+    const { currentTrack } = get();
+    if (!currentTrack || currentTrack.id !== trackId) return;
+    set({ currentTrack: { ...currentTrack, Artwork: artworkPath } });
   },
 }));

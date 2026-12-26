@@ -36,6 +36,7 @@ class AcoustIdLookupResponse(BaseModel):
 
 class MusicBrainzAlbum(BaseModel):
     releaseId: str = ""
+    releaseGroupId: str | None = None
     title: str = ""
     date: str | None = None
 

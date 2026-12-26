@@ -97,7 +97,7 @@ export async function pickAudioFiles(): Promise<ImportResult> {
         artworkPath = existing?.Artwork ?? undefined;
 
         if (existing) {
-          if (!existing?.Artwork) {
+          if (!existing?.Artwork && metadata.Artwork?.trim()) {
             artworkPath = await storeArtwork(metadata.Artwork ?? "", albumId);
             musicStore.setCell(
               ALBUMS_TABLE_ID,
@@ -107,7 +107,9 @@ export async function pickAudioFiles(): Promise<ImportResult> {
             );
           }
         } else {
-          artworkPath = await storeArtwork(metadata.Artwork ?? "", albumId);
+          if (metadata.Artwork?.trim()) {
+            artworkPath = await storeArtwork(metadata.Artwork ?? "", albumId);
+          }
 
           musicStore.setRow(ALBUMS_TABLE_ID, albumId, {
             Artist: metadata.Artist ?? "",

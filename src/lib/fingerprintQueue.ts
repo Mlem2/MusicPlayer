@@ -11,6 +11,14 @@ import { identifyTrack } from "./identifyTrack";
 import MetadataModule from "../../modules/metadata-module/src/MetadataModule";
 import type { MetadataWritePatch } from "../../modules/metadata-module/src/MetadataModule.types";
 import { usePlayerStore } from "../stateStore/usePlayerStore";
+import { fetchCoverArt } from "./fingerprintApi";
+import { storeArtworkBytes } from "./artwork";
+
+const UUID_PATTERN =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const missingCoverArtReleaseIds = new Set<string>();
+const missingCoverArtReleaseGroupIds = new Set<string>();
 
 export type TrackIdentificationJob = {
   trackId: string;
@@ -168,6 +176,9 @@ const processJob = async (job: TrackIdentificationJob): Promise<void> => {
           "Artwork",
           existingAlbum.Artwork,
         );
+        usePlayerStore
+          .getState()
+          .updateCurrentTrackArtwork(job.trackId, existingAlbum.Artwork);
       }
 
       const latestRow = musicStore.getRow(SONGS_TABLE_ID, job.trackId) as
@@ -176,6 +187,187 @@ const processJob = async (job: TrackIdentificationJob): Promise<void> => {
 
       musicStore.setCell(SONGS_TABLE_ID, job.trackId, "AlbumId", albumId);
     }
+  }
+
+  // Artwork fetching (must precede TagLib block so its early return cannot skip it).
+  try {
+    const freshRow = musicStore.getRow(SONGS_TABLE_ID, job.trackId) as
+      SongMetadata | undefined;
+    if (!freshRow) return;
+
+    const effectiveAlbumId = (freshRow.AlbumId ?? "").trim();
+    let artworkHandled = false;
+
+    if (isEmpty(freshRow.Artwork) && !isEmpty(effectiveAlbumId)) {
+      const albumRow = musicStore.getRow(ALBUMS_TABLE_ID, effectiveAlbumId) as
+        AlbumMetadata | undefined;
+      if (albumRow && !isEmpty(albumRow.Artwork)) {
+        const albumArtwork = albumRow.Artwork ?? "";
+        musicStore.setCell(SONGS_TABLE_ID, job.trackId, "Artwork", albumArtwork);
+        usePlayerStore
+          .getState()
+          .updateCurrentTrackArtwork(job.trackId, albumArtwork);
+        artworkHandled = true;
+      }
+    }
+
+    if (!artworkHandled && isEmpty(freshRow.Artwork)) {
+      const outcomeReleaseId = (outcome.releaseId ?? "").trim();
+      const effectiveReleaseId =
+        (freshRow.ReleaseId ?? "").trim() || outcomeReleaseId;
+      // The group only pairs with the release it was identified alongside.
+      const effectiveGroupId =
+        effectiveReleaseId === outcomeReleaseId
+          ? (outcome.releaseGroupId ?? "").trim()
+          : "";
+
+      if (UUID_PATTERN.test(effectiveReleaseId)) {
+        type FetchedArtwork = { bytes: Uint8Array; contentType: string };
+        let fetched: FetchedArtwork | null = null;
+
+        const fetchFromGroup = async (): Promise<FetchedArtwork | null> => {
+          if (
+            !UUID_PATTERN.test(effectiveGroupId) ||
+            missingCoverArtReleaseGroupIds.has(effectiveGroupId)
+          ) {
+            return null;
+          }
+          const groupResult = await fetchCoverArt(
+            "release-group",
+            effectiveGroupId,
+            { size: 500 },
+          );
+          if (!groupResult.ok) {
+            console.warn(
+              `Cover art fetch failed for track ${job.trackId} (release-group): ${groupResult.error.kind}` +
+                `${groupResult.error.status !== undefined ? ` ${groupResult.error.status}` : ""} ${groupResult.error.message}`,
+            );
+            return null;
+          }
+          if (groupResult.data) {
+            return groupResult.data;
+          }
+          missingCoverArtReleaseGroupIds.add(effectiveGroupId);
+          return null;
+        };
+
+        if (missingCoverArtReleaseIds.has(effectiveReleaseId)) {
+          // Known-missing release: go straight to the group fallback.
+          fetched = await fetchFromGroup();
+        } else {
+          const releaseResult = await fetchCoverArt(
+            "release",
+            effectiveReleaseId,
+            { size: 500 },
+          );
+          if (!releaseResult.ok) {
+            console.warn(
+              `Cover art fetch failed for track ${job.trackId} (release): ${releaseResult.error.kind}` +
+                `${releaseResult.error.status !== undefined ? ` ${releaseResult.error.status}` : ""} ${releaseResult.error.message}`,
+            );
+          } else if (releaseResult.data) {
+            fetched = releaseResult.data;
+          } else {
+            // Definitive release 404: record it even if the group fallback succeeds.
+            missingCoverArtReleaseIds.add(effectiveReleaseId);
+            fetched = await fetchFromGroup();
+          }
+        }
+
+        if (fetched) {
+          // Pre-write decision table, immediately before any write:
+          // storeArtworkBytes performs File.write synchronously (no internal
+          // await before it), so this check and the write stay adjacent.
+          const preWriteTrack = musicStore.getRow(
+            SONGS_TABLE_ID,
+            job.trackId,
+          ) as SongMetadata | undefined;
+          if (!preWriteTrack) return;
+          const preWriteAlbum = !isEmpty(effectiveAlbumId)
+            ? (musicStore.getRow(ALBUMS_TABLE_ID, effectiveAlbumId) as
+                | AlbumMetadata
+                | undefined)
+            : undefined;
+          const trackArtworkEmpty = isEmpty(preWriteTrack.Artwork);
+          const albumArtwork = preWriteAlbum?.Artwork ?? "";
+          const albumHasArtwork = !!preWriteAlbum && !isEmpty(albumArtwork);
+
+          if (albumHasArtwork) {
+            // Album already has artwork (e.g. stored by a concurrent
+            // same-album import during our fetch): reuse it, never write
+            // fetched bytes under the album key.
+            if (trackArtworkEmpty) {
+              musicStore.setCell(
+                SONGS_TABLE_ID,
+                job.trackId,
+                "Artwork",
+                albumArtwork,
+              );
+              usePlayerStore
+                .getState()
+                .updateCurrentTrackArtwork(job.trackId, albumArtwork);
+            }
+          } else if (!trackArtworkEmpty) {
+            // Track already has artwork, album does not: fill album from
+            // track (no write) when the album row exists.
+            if (preWriteAlbum) {
+              musicStore.setCell(
+                ALBUMS_TABLE_ID,
+                effectiveAlbumId,
+                "Artwork",
+                preWriteTrack.Artwork ?? "",
+              );
+            }
+          } else {
+            // Track empty and album artwork empty-or-missing-row: only now
+            // save the fetched bytes. Includes album-row-missing (write
+            // under release/track key; post-write guard persists track only).
+            const artworkPath = await storeArtworkBytes(
+              fetched.bytes,
+              fetched.contentType,
+              effectiveAlbumId || effectiveReleaseId || job.trackId,
+            );
+            if (artworkPath) {
+              const latestTrack = musicStore.getRow(
+                SONGS_TABLE_ID,
+                job.trackId,
+              ) as SongMetadata | undefined;
+              if (!latestTrack) return;
+              if (isEmpty(latestTrack.Artwork)) {
+                musicStore.setCell(
+                  SONGS_TABLE_ID,
+                  job.trackId,
+                  "Artwork",
+                  artworkPath,
+                );
+                usePlayerStore
+                  .getState()
+                  .updateCurrentTrackArtwork(job.trackId, artworkPath);
+              }
+              if (!isEmpty(effectiveAlbumId)) {
+                const latestAlbum = musicStore.getRow(
+                  ALBUMS_TABLE_ID,
+                  effectiveAlbumId,
+                ) as AlbumMetadata | undefined;
+                if (latestAlbum && isEmpty(latestAlbum.Artwork)) {
+                  musicStore.setCell(
+                    ALBUMS_TABLE_ID,
+                    effectiveAlbumId,
+                    "Artwork",
+                    artworkPath,
+                  );
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  } catch (error) {
+    console.warn(
+      `Cover art fetching failed for track ${job.trackId}`,
+      error,
+    );
   }
 
   if (Object.keys(writePatch).length > 0) {

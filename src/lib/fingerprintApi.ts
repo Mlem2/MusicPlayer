@@ -24,6 +24,7 @@ export type AcoustIdLookupResponse = {
 
 export type MusicBrainzAlbum = {
   releaseId: string;
+  releaseGroupId?: string | null;
   title: string;
   date: string | null;
 };
@@ -106,10 +107,20 @@ const extractDetail = async (
   return null;
 };
 
-async function request<T>(
+/**
+ * Shared fetch with base-URL/not-configured check, AbortController timeout
+ * (composing any caller signal), and catch-to-ApiResult classification.
+ * `handleResponse` executes INSIDE the timed try, before the `finally`
+ * cleanup — the timeout/abort region therefore covers body reads
+ * (`response.json()` / `response.arrayBuffer()` awaited by the handler),
+ * not just the `fetch()` call itself; handler throws propagate to the
+ * catch below (timeout precedence, then caller-aborted, then network).
+ */
+async function fetchWithTimeout<T>(
   path: string,
   init: RequestInit,
-  opts?: ApiRequestOptions,
+  opts: ApiRequestOptions | undefined,
+  handleResponse: (response: Response) => Promise<ApiResult<T>>,
 ): Promise<ApiResult<T>> {
   if (opts?.signal?.aborted) {
     return {
@@ -152,25 +163,7 @@ async function request<T>(
       ...init,
       signal: controller.signal,
     });
-
-    if (!response.ok) {
-      const retryAfterSeconds =
-        response.status === 429
-          ? parseRetryAfterSeconds(response.headers.get("Retry-After"))
-          : null;
-      const detail = await extractDetail(response);
-      return {
-        ok: false,
-        error: {
-          kind: "http",
-          status: response.status,
-          retryAfterSeconds,
-          message: detail ?? genericHttpMessage(response.status),
-        },
-      };
-    }
-
-    return { ok: true, data: (await response.json()) as T };
+    return await handleResponse(response);
   } catch (error) {
     if (timedOut) {
       return {
@@ -197,6 +190,34 @@ async function request<T>(
   }
 }
 
+async function request<T>(
+  path: string,
+  init: RequestInit,
+  opts?: ApiRequestOptions,
+): Promise<ApiResult<T>> {
+  return fetchWithTimeout(path, init, opts, async (response) => {
+    if (!response.ok) {
+      const retryAfterSeconds =
+        response.status === 429
+          ? parseRetryAfterSeconds(response.headers.get("Retry-After"))
+          : null;
+      const detail = await extractDetail(response);
+      return {
+        ok: false,
+        error: {
+          kind: "http",
+          status: response.status,
+          retryAfterSeconds,
+          message: detail ?? genericHttpMessage(response.status),
+        },
+      };
+    }
+
+    // json() throws propagate to fetchWithTimeout's catch (inside the timed region).
+    return { ok: true, data: (await response.json()) as T };
+  });
+}
+
 export const lookupAcoustId = (
   req: AcoustIdLookupRequest,
   opts?: ApiRequestOptions,
@@ -210,6 +231,61 @@ export const lookupAcoustId = (
     },
     opts,
   );
+
+export const fetchCoverArt = async (
+  kind: "release" | "release-group",
+  mbid: string,
+  opts?: ApiRequestOptions & { size?: 250 | 500 | 1200 },
+): Promise<
+  ApiResult<{ bytes: Uint8Array; contentType: string } | null>
+> => {
+  const size = opts?.size ?? 500;
+  const path = `/api/v1/coverart/${kind}/${encodeURIComponent(mbid)}?size=${size}`;
+
+  return fetchWithTimeout(path, { method: "GET" }, opts, async (response) => {
+    if (response.status === 404) {
+      return { ok: true, data: null };
+    }
+
+    if (!response.ok) {
+      const retryAfterSeconds =
+        response.status === 429
+          ? parseRetryAfterSeconds(response.headers.get("Retry-After"))
+          : null;
+      const detail = await extractDetail(response);
+      return {
+        ok: false,
+        error: {
+          kind: "http",
+          status: response.status,
+          retryAfterSeconds,
+          message: detail ?? genericHttpMessage(response.status),
+        },
+      };
+    }
+
+    const contentType = (response.headers.get("Content-Type") ?? "").trim();
+    if (!contentType.toLowerCase().startsWith("image/")) {
+      return {
+        ok: false,
+        error: {
+          kind: "http",
+          status: response.status,
+          message: "Expected image response",
+        },
+      };
+    }
+
+    // arrayBuffer() throws propagate to fetchWithTimeout's catch (inside the timed region).
+    return {
+      ok: true,
+      data: {
+        bytes: new Uint8Array(await response.arrayBuffer()),
+        contentType,
+      },
+    };
+  });
+};
 
 export const getMusicBrainzRecording = (
   mbid: string,

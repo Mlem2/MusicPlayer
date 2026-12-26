@@ -17,6 +17,7 @@ export type IdentifyCandidate = {
   albumName: string;
   recordingId: string;
   releaseId: string;
+  releaseGroupId: string;
 };
 
 export type IdentifyPatch = {
@@ -32,6 +33,7 @@ export type IdentifyOutcome = {
   patch: IdentifyPatch;
   recordingId: string;
   releaseId: string;
+  releaseGroupId: string;
   error?: { kind: string; message: string; status?: number };
   warning?: string;
 };
@@ -53,6 +55,7 @@ const noMatch = (
   patch: {},
   recordingId: "",
   releaseId: "",
+  releaseGroupId: "",
   ...(error ? { error } : {}),
 });
 
@@ -94,6 +97,7 @@ const candidateFromAcoustId = (
   albumName: "",
   recordingId: recording.id ?? "",
   releaseId: "",
+  releaseGroupId: "",
 });
 
 export async function identifyTrack(
@@ -177,6 +181,7 @@ export async function identifyTrack(
         albumName: mb.data.album?.title ?? "",
         recordingId: mb.data.id || acoustidId,
         releaseId: mb.data.album?.releaseId ?? "",
+        releaseGroupId: mb.data.album?.releaseGroupId ?? "",
       };
     } else {
       warning = `MusicBrainz lookup failed (${mb.error.kind}${
@@ -195,6 +200,7 @@ export async function identifyTrack(
     patch: buildPatch(input, candidate),
     recordingId: candidate.recordingId,
     releaseId: candidate.releaseId,
+    releaseGroupId: candidate.releaseGroupId,
     ...(warning ? { warning } : {}),
   };
 }
