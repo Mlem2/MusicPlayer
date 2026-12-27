@@ -13,11 +13,12 @@ Tracks the active audio session and dispatches commands to `AudioModule`:
   - `progress: number` (seconds)
   - `duration: number` (seconds)
 - **Actions**:
-  - `playTrack(track)` — Sets `pendingTrackId`, resolves URI with `resolveTrackUri(track.File ?? "")`, and calls `AudioModule.setupAudio(uri, metadata)`.
+  - `playTrack(track)` — Sets `pendingTrackId`, resolves URI with `resolveTrackUri(track.File ?? "")`, resolves artwork with `resolveArtworkUri(track.Artwork ?? "")` (relative persisted artwork → absolute URI for the native player; legacy absolute/remote values pass through unchanged), and calls `AudioModule.setupAudio(uri, metadata)`.
   - `play()`, `pause()`, `togglePlayPause()` — Delegates to `AudioModule.playAudio()` / `AudioModule.pauseAudio()`. Actual `isPlaying` updates arrive via `onPlaybackStateChange`.
   - `seek(seconds)` — Optimistically sets `progress` and calls `AudioModule.seekAudio(seconds)`.
   - `setTrackFromEvent(name, artist, duration, albumName, artwork)` — Called from `useAudioPlayerEvents`. Resolves `trackId` from `pendingTrackId ?? useQueueStore.getState().getCurrentTrack() ?? ""`, syncs `useQueueStore.setCurrentTrackById(trackId)`, sets `currentTrack`, clears `pendingTrackId`, resets `progress` to `0`, and stores `duration`.
   - `setPlaybackState(isPlaying)` / `setProgress(progress, duration)` — Updated by native event listeners (`setProgress` preserves prior `duration` if incoming `duration <= 0`).
+  - `updateCurrentTrackArtwork(trackId, artworkPath)` — Ephemeral live sync for fetched artwork: no-op unless both args are non-empty and `currentTrack?.id === trackId`; otherwise sets `currentTrack` to `{ ...currentTrack, Artwork: resolveArtworkUri(artworkPath) }` (resolved URI stored ephemerally; TinyBase keeps the relative path). Persisted artwork remains TinyBase-only (see `fingerprintQueue.ts`).
 
 ### `useQueueStore.ts` (`useQueueStore`)
 Manages the ordered list of track IDs and cursor position:

@@ -192,6 +192,15 @@ def test_upstream_429_maps_to_429_with_retry_after() -> None:
 
 
 @respx.mock
+def test_upstream_503_maps_to_503_with_retry_after() -> None:
+    respx.post(UPSTREAM_URL).mock(return_value=httpx.Response(503, headers={"Retry-After": "6"}))
+    with make_client() as client:
+        response = client.post(LOOKUP_URL, json={"fingerprint": "fp", "duration": 10})
+    assert response.status_code == 503
+    assert response.headers.get("Retry-After") == "6"
+
+
+@respx.mock
 def test_upstream_500_maps_to_502() -> None:
     respx.post(UPSTREAM_URL).mock(return_value=httpx.Response(500, json={"error": "boom"}))
     with make_client() as client:

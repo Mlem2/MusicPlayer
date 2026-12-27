@@ -12,6 +12,7 @@ export type MetadataWritePatch = {
   Title?: string;
   Artist?: string;
   AlbumName?: string;
+  ArtworkPath?: string;
 };
 
 export type MetadataWriteReason =
@@ -22,6 +23,8 @@ export type MetadataWriteReason =
 export type MetadataWriteResult = {
   written: boolean;
   reason?: MetadataWriteReason;
+  // May be present with `written: true` for a partial write: text fields were
+  // saved but artwork was skipped (e.g. "Artwork skipped: <reason>").
   message?: string;
 };
 

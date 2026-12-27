@@ -9,13 +9,18 @@ ACOUSTID_LOOKUP_URL = "https://api.acoustid.org/v2/lookup"
 
 
 def _raise_for_status(response: httpx.Response) -> None:
-    if response.status_code == 429:
+    if response.status_code in (429, 503):
         headers = {}
         retry_after = response.headers.get("Retry-After")
         if retry_after is not None:
             headers["Retry-After"] = retry_after
+        detail = (
+            "Upstream rate limit exceeded"
+            if response.status_code == 429
+            else "Upstream service unavailable"
+        )
         raise HTTPException(
-            status_code=429, detail="Upstream rate limit exceeded", headers=headers
+            status_code=response.status_code, detail=detail, headers=headers
         )
     if 400 <= response.status_code < 600:
         raise HTTPException(status_code=502, detail="Upstream service error")
@@ -60,11 +65,11 @@ async def lookup_acoustid(
             recordings: list[AcoustIdRecording] = []
             for rec in result.get("recordings", []) or []:
                 raw_duration = rec.get("duration")
-                duration = (
+                recording_duration = (
                     round(raw_duration)
                     if isinstance(raw_duration, (int, float))
                     and not isinstance(raw_duration, bool)
-                    else 0
+                    else None
                 )
                 recordings.append(
                     AcoustIdRecording(
@@ -75,7 +80,7 @@ async def lookup_acoustid(
                             for a in (rec.get("artists") or [])
                             if isinstance(a, dict) and a.get("name")
                         ],
-                        duration=duration,
+                        duration=recording_duration,
                     )
                 )
             results.append(

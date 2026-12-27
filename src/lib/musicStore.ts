@@ -56,3 +56,29 @@ export const resolveTrackUri = (file: string) => {
   if (file.startsWith("file://") || file.startsWith("/")) return file;
   return new File(Paths.document, file).uri;
 };
+
+/**
+ * Resolves a persisted artwork reference to a usable URI at read/render/embed
+ * boundaries. New artwork is stored relative (`imports/artwork/<file>`) and
+ * resolved against `Paths.document` (so iOS sandbox UUID changes do not break
+ * it); legacy absolute `file://`/`/` values and remote `http(s)://` values are
+ * returned unchanged for backwards compatibility. Empty stays empty. If the
+ * `File` construction throws (e.g. a corrupted legacy value), the stored
+ * string is returned unchanged instead of crashing callers (UI render, etc.).
+ */
+export const resolveArtworkUri = (artwork: string): string => {
+  if (!artwork) return artwork;
+  if (
+    artwork.startsWith("file://") ||
+    artwork.startsWith("/") ||
+    artwork.startsWith("http://") ||
+    artwork.startsWith("https://")
+  ) {
+    return artwork;
+  }
+  try {
+    return new File(Paths.document, artwork).uri;
+  } catch {
+    return artwork;
+  }
+};

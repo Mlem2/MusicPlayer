@@ -3,6 +3,7 @@ import {
   getMusicBrainzRecording,
   isFingerprintApiConfigured,
   lookupAcoustId,
+  withTransientRetry,
   type AcoustIdRecording,
 } from "./fingerprintApi";
 
@@ -17,6 +18,7 @@ export type IdentifyCandidate = {
   albumName: string;
   recordingId: string;
   releaseId: string;
+  releaseGroupId: string;
 };
 
 export type IdentifyPatch = {
@@ -25,6 +27,18 @@ export type IdentifyPatch = {
   AlbumName?: string;
 };
 
+export type IdentifySkipReason =
+  | "no-results"
+  | "below-threshold"
+  | "musicbrainz-fallback";
+
+/**
+ * Structured reason a candidate was skipped or degraded:
+ * - `"no-results"`: no candidate recording at all from AcoustID.
+ * - `"below-threshold"`: best score non-finite or below ACOUSTID_MATCH_THRESHOLD.
+ * - `"musicbrainz-fallback"`: matched outcome built from the AcoustID-only
+ *   candidate (non-UUID AcoustID id, or MusicBrainz lookup failed).
+ */
 export type IdentifyOutcome = {
   fingerprintHash: string;
   matched: boolean;
@@ -32,8 +46,10 @@ export type IdentifyOutcome = {
   patch: IdentifyPatch;
   recordingId: string;
   releaseId: string;
+  releaseGroupId: string;
   error?: { kind: string; message: string; status?: number };
   warning?: string;
+  skipReason?: IdentifySkipReason;
 };
 
 export type IdentifyTrackInput = {
@@ -44,16 +60,22 @@ export type IdentifyTrackInput = {
 
 type IdentifyError = NonNullable<IdentifyOutcome["error"]>;
 
+const isUuid = (id: string | undefined | null): boolean =>
+  UUID_PATTERN.test(id ?? "");
+
 const noMatch = (
   fingerprintHash: string,
   error?: IdentifyError,
+  skipReason?: IdentifySkipReason,
 ): IdentifyOutcome => ({
   fingerprintHash,
   matched: false,
   patch: {},
   recordingId: "",
   releaseId: "",
+  releaseGroupId: "",
   ...(error ? { error } : {}),
+  ...(skipReason ? { skipReason } : {}),
 });
 
 const errorMessage = (error: unknown): string =>
@@ -94,6 +116,7 @@ const candidateFromAcoustId = (
   albumName: "",
   recordingId: recording.id ?? "",
   releaseId: "",
+  releaseGroupId: "",
 });
 
 export async function identifyTrack(
@@ -133,7 +156,9 @@ export async function identifyTrack(
     });
   }
 
-  const lookup = await lookupAcoustId({ fingerprint, duration });
+  const lookup = await withTransientRetry(() =>
+    lookupAcoustId({ fingerprint, duration }),
+  );
   if (!lookup.ok) {
     return noMatch(fingerprintHash, {
       kind: lookup.error.kind,
@@ -148,26 +173,38 @@ export async function identifyTrack(
   for (const result of lookup.data.results ?? []) {
     for (const recording of result.recordings ?? []) {
       if (!recording.id) continue;
-      if (!best || result.score > best.score) {
+      if (
+        !best ||
+        result.score > best.score ||
+        (result.score === best.score &&
+          isUuid(recording.id) &&
+          !isUuid(best.recording.id))
+      ) {
         best = { recording, score: result.score };
       }
     }
   }
 
+  if (!best) {
+    return noMatch(fingerprintHash, undefined, "no-results");
+  }
+
   if (
-    !best ||
     !Number.isFinite(best.score) ||
     !(best.score >= ACOUSTID_MATCH_THRESHOLD)
   ) {
-    return noMatch(fingerprintHash);
+    return noMatch(fingerprintHash, undefined, "below-threshold");
   }
 
   const acoustidId = best.recording.id;
   let candidate: IdentifyCandidate;
   let warning: string | undefined;
+  let skipReason: IdentifySkipReason | undefined;
 
-  if (UUID_PATTERN.test(acoustidId)) {
-    const mb = await getMusicBrainzRecording(acoustidId);
+  if (isUuid(acoustidId)) {
+    const mb = await withTransientRetry(() =>
+      getMusicBrainzRecording(acoustidId),
+    );
     if (mb.ok) {
       candidate = {
         title: mb.data.title ?? "",
@@ -177,15 +214,18 @@ export async function identifyTrack(
         albumName: mb.data.album?.title ?? "",
         recordingId: mb.data.id || acoustidId,
         releaseId: mb.data.album?.releaseId ?? "",
+        releaseGroupId: mb.data.album?.releaseGroupId ?? "",
       };
     } else {
       warning = `MusicBrainz lookup failed (${mb.error.kind}${
         mb.error.status !== undefined ? ` ${mb.error.status}` : ""
       }): ${mb.error.message}`;
       candidate = candidateFromAcoustId(best.recording);
+      skipReason = "musicbrainz-fallback";
     }
   } else {
     candidate = candidateFromAcoustId(best.recording);
+    skipReason = "musicbrainz-fallback";
   }
 
   return {
@@ -195,6 +235,8 @@ export async function identifyTrack(
     patch: buildPatch(input, candidate),
     recordingId: candidate.recordingId,
     releaseId: candidate.releaseId,
+    releaseGroupId: candidate.releaseGroupId,
     ...(warning ? { warning } : {}),
+    ...(skipReason ? { skipReason } : {}),
   };
 }

@@ -10,8 +10,11 @@ class Settings(BaseSettings):
     musicbrainz_user_agent: str = ""
     allowed_origins: str = "*"
     upstream_timeout_seconds: float = 10.0
+    cover_art_timeout_seconds: float = 25.0
     acoustid_min_interval_seconds: float = 0.34
     musicbrainz_min_interval_seconds: float = 1.1
+    cover_art_min_interval_seconds: float = 1.0
+    cover_art_max_bytes: int = 5 * 1024 * 1024
 
     model_config = SettingsConfigDict(
         env_file=_ENV_FILE,

@@ -8,7 +8,8 @@ NS_ASSUME_NONNULL_BEGIN
                                                  title:(nullable NSString *)title
                                                 artist:(nullable NSString *)artist
                                              albumName:(nullable NSString *)albumName
-    NS_SWIFT_NAME(writeMetadata(atPath:title:artist:albumName:));
+                                           artworkPath:(nullable NSString *)artworkPath
+    NS_SWIFT_NAME(writeMetadata(atPath:title:artist:albumName:artworkPath:));
 
 @end
 

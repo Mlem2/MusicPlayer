@@ -7,7 +7,7 @@ Low-level themed primitives and playback controls styled with NativeWind v4 and 
 - **`Screen.tsx` (`Screen`)** — Full-screen container (`flex-1 bg-fadedCharcoal`) accepting `ViewProps` + `children`.
 - **`Surface.tsx` (`Surface`)** — Elevated container (`bg-overcastSteel`) used for bars/cards such as `MiniPlayer`.
 - **`Divider.tsx` (`Divider`)** — `1px` horizontal rule (`h-px bg-washedBone/10`).
-- **`Artwork.tsx` (`Artwork`)** — Square rounded album art container (`size = 56`, `className`, `artworkPath`). Renders `<Image source={{ uri: artworkPath }} />` when `artworkPath` is truthy, or a centered `customer-service` AntDesign icon in `smudgedAmber` as placeholder.
+- **`Artwork.tsx` (`Artwork`)** — Square rounded album art container (`size = 56`, `className`, `artworkPath`). Resolves `artworkPath` via `resolveArtworkUri` before rendering (relative persisted `imports/artwork/<file>` → absolute URI; legacy absolute `file://`/`/` and `http(s)://` values pass through), renders `<Image source={{ uri: resolved }} />` when the resolved value is truthy, or a centered `customer-service` AntDesign icon in `smudgedAmber` as placeholder. This centrally covers `RowDisplay`, `MiniPlayer`, and `MainPlayer` (all render through `Artwork`).
 - **`Text.tsx`** — Base `Text` (`variant`: `"title" | "subtitle" | "sTitle" | "sSubtitle" | "xsTitle" | "xsSubtitle" | "body" | "caption" | "accent"`) and convenience wrappers: `Title`, `Subtitle`, `STitle`, `SSubtitle`, `XSTitle`, `XSSubtitle`, `Body`, `Caption`, `AccentText`. Default color is `washedBone` (muted variants use `washedBone/60`; `accent` uses `smudgedAmber`).
 
 ## Buttons & Transport Controls

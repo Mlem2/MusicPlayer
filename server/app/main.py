@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse
 
 from app.clients.rate_limit import RateLimiter
 from app.config import Settings
-from app.routers import acoustid, health, musicbrainz
+from app.routers import acoustid, coverart, health, musicbrainz
 
 
 @asynccontextmanager
@@ -22,6 +22,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.musicbrainz_limiter = RateLimiter(
         settings.musicbrainz_min_interval_seconds
     )
+    app.state.cover_art_limiter = RateLimiter(settings.cover_art_min_interval_seconds)
     try:
         yield
     finally:
@@ -68,6 +69,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(health.router)
     application.include_router(acoustid.router)
     application.include_router(musicbrainz.router)
+    application.include_router(coverart.router)
     return application
 
 

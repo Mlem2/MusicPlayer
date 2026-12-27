@@ -9,13 +9,18 @@ MUSICBRAINZ_RECORDING_URL = "https://musicbrainz.org/ws/2/recording/{mbid}"
 
 
 def _raise_for_status(response: httpx.Response) -> None:
-    if response.status_code == 429:
+    if response.status_code in (429, 503):
         headers = {}
         retry_after = response.headers.get("Retry-After")
         if retry_after is not None:
             headers["Retry-After"] = retry_after
+        detail = (
+            "Upstream rate limit exceeded"
+            if response.status_code == 429
+            else "Upstream service unavailable"
+        )
         raise HTTPException(
-            status_code=429, detail="Upstream rate limit exceeded", headers=headers
+            status_code=response.status_code, detail=detail, headers=headers
         )
     if 400 <= response.status_code < 600:
         raise HTTPException(status_code=502, detail="Upstream service error")
@@ -33,7 +38,7 @@ async def get_recording(
     try:
         response = await client.get(
             MUSICBRAINZ_RECORDING_URL.format(mbid=mbid),
-            params={"inc": "artists releases", "fmt": "json"},
+            params={"inc": "artists releases release-groups", "fmt": "json"},
             headers={
                 "User-Agent": settings.musicbrainz_user_agent,
                 "Accept": "application/json",
@@ -73,12 +78,38 @@ async def get_recording(
         album: MusicBrainzAlbum | None = None
         releases = payload.get("releases") or []
         if releases:
-            first = releases[0]
-            album = MusicBrainzAlbum(
-                releaseId=first.get("id", "") or "",
-                title=first.get("title", "") or "",
-                date=first.get("date") or None,
-            )
+            official_releases = []
+            for release in releases:
+                if not isinstance(release, dict):
+                    continue
+                status = release.get("status")
+                if isinstance(status, str) and status.strip().lower() == "official":
+                    official_releases.append(release)
+            if official_releases:
+
+                def _official_sort_key(item: tuple[int, dict]) -> tuple[int, str, int]:
+                    index, release = item
+                    date = release.get("date")
+                    if isinstance(date, str) and date.strip():
+                        return (0, date.strip(), index)
+                    return (1, "", index)
+
+                first = min(
+                    enumerate(official_releases), key=_official_sort_key
+                )[1]
+            else:
+                first = next(
+                    (r for r in releases if isinstance(r, dict)), None
+                )
+            if first is not None:
+                rg = first.get("release-group")
+                rg_id = rg.get("id") if isinstance(rg, dict) else None
+                album = MusicBrainzAlbum(
+                    releaseId=first.get("id", "") or "",
+                    releaseGroupId=rg_id or None,
+                    title=first.get("title", "") or "",
+                    date=first.get("date") or None,
+                )
 
         raw_length = payload.get("length")
         duration_ms = (
