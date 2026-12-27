@@ -27,6 +27,18 @@ export type IdentifyPatch = {
   AlbumName?: string;
 };
 
+export type IdentifySkipReason =
+  | "no-results"
+  | "below-threshold"
+  | "musicbrainz-fallback";
+
+/**
+ * Structured reason a candidate was skipped or degraded:
+ * - `"no-results"`: no candidate recording at all from AcoustID.
+ * - `"below-threshold"`: best score non-finite or below ACOUSTID_MATCH_THRESHOLD.
+ * - `"musicbrainz-fallback"`: matched outcome built from the AcoustID-only
+ *   candidate (non-UUID AcoustID id, or MusicBrainz lookup failed).
+ */
 export type IdentifyOutcome = {
   fingerprintHash: string;
   matched: boolean;
@@ -37,6 +49,7 @@ export type IdentifyOutcome = {
   releaseGroupId: string;
   error?: { kind: string; message: string; status?: number };
   warning?: string;
+  skipReason?: IdentifySkipReason;
 };
 
 export type IdentifyTrackInput = {
@@ -47,9 +60,13 @@ export type IdentifyTrackInput = {
 
 type IdentifyError = NonNullable<IdentifyOutcome["error"]>;
 
+const isUuid = (id: string | undefined | null): boolean =>
+  UUID_PATTERN.test(id ?? "");
+
 const noMatch = (
   fingerprintHash: string,
   error?: IdentifyError,
+  skipReason?: IdentifySkipReason,
 ): IdentifyOutcome => ({
   fingerprintHash,
   matched: false,
@@ -58,6 +75,7 @@ const noMatch = (
   releaseId: "",
   releaseGroupId: "",
   ...(error ? { error } : {}),
+  ...(skipReason ? { skipReason } : {}),
 });
 
 const errorMessage = (error: unknown): string =>
@@ -155,25 +173,35 @@ export async function identifyTrack(
   for (const result of lookup.data.results ?? []) {
     for (const recording of result.recordings ?? []) {
       if (!recording.id) continue;
-      if (!best || result.score > best.score) {
+      if (
+        !best ||
+        result.score > best.score ||
+        (result.score === best.score &&
+          isUuid(recording.id) &&
+          !isUuid(best.recording.id))
+      ) {
         best = { recording, score: result.score };
       }
     }
   }
 
+  if (!best) {
+    return noMatch(fingerprintHash, undefined, "no-results");
+  }
+
   if (
-    !best ||
     !Number.isFinite(best.score) ||
     !(best.score >= ACOUSTID_MATCH_THRESHOLD)
   ) {
-    return noMatch(fingerprintHash);
+    return noMatch(fingerprintHash, undefined, "below-threshold");
   }
 
   const acoustidId = best.recording.id;
   let candidate: IdentifyCandidate;
   let warning: string | undefined;
+  let skipReason: IdentifySkipReason | undefined;
 
-  if (UUID_PATTERN.test(acoustidId)) {
+  if (isUuid(acoustidId)) {
     const mb = await withTransientRetry(() =>
       getMusicBrainzRecording(acoustidId),
     );
@@ -193,9 +221,11 @@ export async function identifyTrack(
         mb.error.status !== undefined ? ` ${mb.error.status}` : ""
       }): ${mb.error.message}`;
       candidate = candidateFromAcoustId(best.recording);
+      skipReason = "musicbrainz-fallback";
     }
   } else {
     candidate = candidateFromAcoustId(best.recording);
+    skipReason = "musicbrainz-fallback";
   }
 
   return {
@@ -207,5 +237,6 @@ export async function identifyTrack(
     releaseId: candidate.releaseId,
     releaseGroupId: candidate.releaseGroupId,
     ...(warning ? { warning } : {}),
+    ...(skipReason ? { skipReason } : {}),
   };
 }

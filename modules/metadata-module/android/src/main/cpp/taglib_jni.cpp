@@ -84,16 +84,6 @@ ArtworkReadResult ReadArtworkFile(const std::string &path) {
   } else if (b.size() >= 4 && b[0] == 0x89 && b[1] == 0x50 && b[2] == 0x4E &&
              b[3] == 0x47) {
     result.mimeType = "image/png";
-  } else if (b.size() >= 12 && b[0] == 'R' && b[1] == 'I' && b[2] == 'F' &&
-             b[3] == 'F' && b[8] == 'W' && b[9] == 'E' && b[10] == 'B' &&
-             b[11] == 'P') {
-    result.mimeType = "image/webp";
-  } else if (b.size() >= 6 &&
-             ((b[0] == 'G' && b[1] == 'I' && b[2] == 'F' && b[3] == '8' &&
-               b[4] == '7' && b[5] == 'a') ||
-              (b[0] == 'G' && b[1] == 'I' && b[2] == 'F' && b[3] == '8' &&
-               b[4] == '9' && b[5] == 'a'))) {
-    result.mimeType = "image/gif";
   } else {
     result.error = "Unsupported artwork type";
     result.bytes.clear();
@@ -120,6 +110,7 @@ extern "C" JNIEXPORT jstring JNICALL Java_expo_modules_metadatamodule_TagLibNati
 
     bool saved = false;
     std::string resultStr;
+    std::string artworkWarning;
     {
       TagLib::FileRef fileRef(path->c_str());
       if (fileRef.isNull() || !fileRef.tag()) {
@@ -159,7 +150,9 @@ extern "C" JNIEXPORT jstring JNICALL Java_expo_modules_metadatamodule_TagLibNati
               }
             } else {
               ArtworkReadResult art = ReadArtworkFile(*artworkPath);
-              if (!art.ok) {
+              if (!art.ok && textModified) {
+                artworkWarning = art.error;
+              } else if (!art.ok) {
                 resultStr = "ERROR:" + art.error;
               } else {
                 TagLib::ByteVector picture(
@@ -193,6 +186,9 @@ extern "C" JNIEXPORT jstring JNICALL Java_expo_modules_metadatamodule_TagLibNati
     }
     if (!saved) {
       return ToJString(env, "ERROR:TagLib save failed");
+    }
+    if (!artworkWarning.empty()) {
+      return ToJString(env, "OK_WITH_WARNING:Artwork skipped: " + artworkWarning);
     }
     return ToJString(env, "OK");
   } catch (const std::exception &e) {

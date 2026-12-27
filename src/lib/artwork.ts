@@ -24,10 +24,12 @@ export const storeArtwork = async (artworkBase64: string, albumId: string) => {
 
   const directory = getArtworkDirectory();
 
-  const file = new File(directory, albumId + sniffExtension(artworkBase64));
+  const fileName = albumId + sniffExtension(artworkBase64);
+  const file = new File(directory, fileName);
   file.write(artworkBase64, { encoding: "base64" });
 
-  return file.uri;
+  // Persist the relative path; resolve via resolveArtworkUri at read boundaries.
+  return `${ARTWORK_DIR}/${fileName}`;
 };
 
 const extensionFromMagicBytes = (bytes: Uint8Array): string | null => {
@@ -89,9 +91,11 @@ export const storeArtworkBytes = async (
     ".jpeg";
 
   const directory = getArtworkDirectory();
-  const file = new File(directory, key + extension);
+  const fileName = key + extension;
+  const file = new File(directory, fileName);
   // Synchronous write (no await before File.write): fingerprintQueue relies on check/write adjacency.
   file.write(bytes);
 
-  return file.uri;
+  // Persist the relative path; resolve via resolveArtworkUri at read boundaries.
+  return `${ARTWORK_DIR}/${fileName}`;
 };

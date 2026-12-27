@@ -1,6 +1,6 @@
 import { create } from "zustand";
 import AudioModule from "../../modules/audio-module/src/AudioModule";
-import { resolveTrackUri } from "../lib/musicStore";
+import { resolveArtworkUri, resolveTrackUri } from "../lib/musicStore";
 import { useQueueStore } from "./useQueueStore";
 
 type PlayerTrack = {
@@ -49,7 +49,7 @@ export const usePlayerStore = create<PlayerState>()((set, get) => ({
         name: track.Title,
         artist: track.Artist ?? "",
         albumName: track.AlbumName ?? "",
-        artwork: track.Artwork ?? "",
+        artwork: resolveArtworkUri(track.Artwork ?? ""),
       });
     } catch (e) {
       console.error(e);
@@ -112,6 +112,12 @@ export const usePlayerStore = create<PlayerState>()((set, get) => ({
     if (!trackId || !artworkPath) return;
     const { currentTrack } = get();
     if (!currentTrack || currentTrack.id !== trackId) return;
-    set({ currentTrack: { ...currentTrack, Artwork: artworkPath } });
+    // Ephemeral only: store the resolved URI; TinyBase keeps the relative path.
+    set({
+      currentTrack: {
+        ...currentTrack,
+        Artwork: resolveArtworkUri(artworkPath),
+      },
+    });
   },
 }));

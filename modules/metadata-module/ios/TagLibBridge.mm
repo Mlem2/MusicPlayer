@@ -63,16 +63,6 @@ ArtworkReadResult ReadArtworkFile(const std::string &path) {
   } else if (b.size() >= 4 && b[0] == 0x89 && b[1] == 0x50 && b[2] == 0x4E &&
              b[3] == 0x47) {
     result.mimeType = "image/png";
-  } else if (b.size() >= 12 && b[0] == 'R' && b[1] == 'I' && b[2] == 'F' &&
-             b[3] == 'F' && b[8] == 'W' && b[9] == 'E' && b[10] == 'B' &&
-             b[11] == 'P') {
-    result.mimeType = "image/webp";
-  } else if (b.size() >= 6 &&
-             ((b[0] == 'G' && b[1] == 'I' && b[2] == 'F' && b[3] == '8' &&
-               b[4] == '7' && b[5] == 'a') ||
-              (b[0] == 'G' && b[1] == 'I' && b[2] == 'F' && b[3] == '8' &&
-               b[4] == '9' && b[5] == 'a'))) {
-    result.mimeType = "image/gif";
   } else {
     result.error = "Unsupported artwork type";
     result.bytes.clear();
@@ -114,6 +104,7 @@ ArtworkReadResult ReadArtworkFile(const std::string &path) {
           }
           bool artworkModified = false;
           bool resultSet = false;
+          std::string artworkWarning;
           if (artworkPath != nil && artworkPath.length > 0) {
             auto *mpegFile = dynamic_cast<TagLib::MPEG::File *>(fileRef.file());
             if (mpegFile == nullptr) {
@@ -137,7 +128,9 @@ ArtworkReadResult ReadArtworkFile(const std::string &path) {
                 const char *artworkFsPath = artworkPath.fileSystemRepresentation;
                 ArtworkReadResult art =
                     ReadArtworkFile(artworkFsPath != nullptr ? artworkFsPath : "");
-                if (!art.ok) {
+                if (!art.ok && textModified) {
+                  artworkWarning = art.error;
+                } else if (!art.ok) {
                   result = @{
                     @"written": @NO,
                     @"reason": @"failed",
@@ -164,7 +157,15 @@ ArtworkReadResult ReadArtworkFile(const std::string &path) {
           if (!resultSet) {
             if (textModified || artworkModified) {
               if (fileRef.save()) {
-                result = @{@"written": @YES};
+                if (!artworkWarning.empty()) {
+                  result = @{
+                    @"written": @YES,
+                    @"message": [NSString stringWithFormat:@"Artwork skipped: %s",
+                                  artworkWarning.c_str()]
+                  };
+                } else {
+                  result = @{@"written": @YES};
+                }
               } else {
                 result = @{@"written": @NO, @"reason": @"failed", @"message": @"TagLib save failed"};
               }

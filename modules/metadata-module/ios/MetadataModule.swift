@@ -134,6 +134,9 @@ public class MetadataModule: Module {
           return ["written": false, "reason": "failed", "message": error.localizedDescription]
         }
 
+        if let message = result["message"] as? String, !message.isEmpty {
+          return ["written": true, "message": message]
+        }
         return ["written": true]
       }.value
     }

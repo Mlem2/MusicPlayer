@@ -1,7 +1,5 @@
 // Typed client for the server/ FastAPI proxy. Mirrors server/app/schemas.py.
 
-import { Platform } from "react-native";
-
 export type AcoustIdLookupRequest = {
   fingerprint: string;
   duration: number;
@@ -138,19 +136,11 @@ export async function withTransientRetry<T>(
   }
 }
 
-const getBaseUrl = (): string => {
-  const raw = (process.env.EXPO_PUBLIC_API_BASE_URL ?? "")
-    .trim()
-    .replace(/\/+$/, "");
-  // Android emulator maps 10.0.2.2 to the host loopback; localhost stays untouched on iOS.
-  if (Platform.OS === "android" && __DEV__) {
-    return raw.replace(
-      /^(https?:\/\/)(?:localhost|127\.0\.0\.1)(?=[:/]|$)/i,
-      "$110.0.2.2",
-    );
-  }
-  return raw;
-};
+// Explicit env only: the configured value is used exactly as set (trimmed,
+// trailing slashes stripped) with no per-platform rewrite. See .env.example
+// for the per-target values (emulator/physical device differ).
+const getBaseUrl = (): string =>
+  (process.env.EXPO_PUBLIC_API_BASE_URL ?? "").trim().replace(/\/+$/, "");
 
 export const isFingerprintApiConfigured = (): boolean => getBaseUrl() !== "";
 
@@ -173,14 +163,34 @@ const genericHttpMessage = (status: number): string =>
 const extractDetail = async (response: Response): Promise<string | null> => {
   try {
     const body: unknown = await response.json();
-    if (
-      body !== null &&
-      typeof body === "object" &&
-      "detail" in body &&
-      typeof (body as { detail: unknown }).detail === "string"
-    ) {
-      const detail = (body as { detail: string }).detail.trim();
-      return detail ? detail.slice(0, 200) : null;
+    if (body !== null && typeof body === "object" && "detail" in body) {
+      const detail: unknown = (body as { detail: unknown }).detail;
+      if (typeof detail === "string") {
+        const trimmedDetail = detail.trim();
+        return trimmedDetail ? trimmedDetail.slice(0, 200) : null;
+      }
+      // FastAPI 422 validation errors return detail as an array of objects
+      // ({ loc: [...], msg: "...", ... }); format the first usable item.
+      if (Array.isArray(detail)) {
+        for (const entry of detail) {
+          if (entry === null || typeof entry !== "object") continue;
+          const item = entry as { loc?: unknown; msg?: unknown };
+          const locPart = Array.isArray(item.loc)
+            ? item.loc.map((segment) => String(segment)).join(".")
+            : typeof item.loc === "string"
+              ? item.loc
+              : "";
+          const msgPart =
+            typeof item.msg === "string" ? item.msg.trim() : "";
+          const formatted = [locPart.trim(), msgPart]
+            .filter(Boolean)
+            .join(": ")
+            .trim();
+          if (formatted) {
+            return formatted.slice(0, 200);
+          }
+        }
+      }
     }
   } catch {
     // No JSON body; fall back to a generic message.

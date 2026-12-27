@@ -23,6 +23,8 @@ export type MetadataWriteReason =
 export type MetadataWriteResult = {
   written: boolean;
   reason?: MetadataWriteReason;
+  // May be present with `written: true` for a partial write: text fields were
+  // saved but artwork was skipped (e.g. "Artwork skipped: <reason>").
   message?: string;
 };
 

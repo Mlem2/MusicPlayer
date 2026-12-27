@@ -90,10 +90,16 @@ Response:
 `User-Agent` header plus `fmt=json` and `inc=artists+releases+release-groups` upstream.
 
 Response (`album` is `null` when the recording has no releases, and is
-otherwise the first entry of upstream `releases`; `album.date` is `null` when
-that release has no date; `album.releaseGroupId` is the `id` of the first
-release's embedded `release-group`, or `null` when absent; `durationMs` is
-`null` when upstream has no `length`):
+otherwise the earliest-dated Official release from upstream `releases` —
+releases whose `status` is a string equal to `"official"` case-insensitively
+(with surrounding whitespace ignored), picking the earliest non-empty `date`
+(missing/empty/non-string dates sort last) with original list order as the
+tie-breaker, and falling back to the first valid release entry (skipping
+non-dict entries) when no Official release exists — `album` stays `null`
+when there is no valid entry; `album.date` is `null` when the selected release
+has no date; `album.releaseGroupId` is the `id` of the selected release's
+embedded `release-group`, or `null` when absent; `durationMs` is `null` when
+upstream has no `length`):
 
 ```json
 {

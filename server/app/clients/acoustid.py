@@ -65,11 +65,11 @@ async def lookup_acoustid(
             recordings: list[AcoustIdRecording] = []
             for rec in result.get("recordings", []) or []:
                 raw_duration = rec.get("duration")
-                duration = (
+                recording_duration = (
                     round(raw_duration)
                     if isinstance(raw_duration, (int, float))
                     and not isinstance(raw_duration, bool)
-                    else 0
+                    else None
                 )
                 recordings.append(
                     AcoustIdRecording(
@@ -80,7 +80,7 @@ async def lookup_acoustid(
                             for a in (rec.get("artists") or [])
                             if isinstance(a, dict) and a.get("name")
                         ],
-                        duration=duration,
+                        duration=recording_duration,
                     )
                 )
             results.append(

@@ -130,6 +130,13 @@ class MetadataModule : Module() {
                         replaceFile(tempFile, target)
                         mapOf<String, Any>("written" to true)
                     }
+                    result.startsWith("OK_WITH_WARNING:") -> {
+                        replaceFile(tempFile, target)
+                        mapOf<String, Any>(
+                            "written" to true,
+                            "message" to result.removePrefix("OK_WITH_WARNING:"),
+                        )
+                    }
                     result == "UNSUPPORTED" -> mapOf<String, Any>(
                         "written" to false,
                         "reason" to "unsupported-format",

@@ -1,7 +1,9 @@
+import { File } from "expo-file-system";
 import {
   AlbumMetadata,
   ALBUMS_TABLE_ID,
   musicStore,
+  resolveArtworkUri,
   resolveTrackUri,
   SONGS_TABLE_ID,
   SongMetadata,
@@ -17,8 +19,43 @@ import { storeArtworkBytes } from "./artwork";
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const missingCoverArtReleaseIds = new Set<string>();
-const missingCoverArtReleaseGroupIds = new Set<string>();
+const MISSING_COVER_ART_TTL_MS = 60 * 60 * 1000;
+const MISSING_COVER_ART_MAX_ENTRIES = 512;
+
+// Known-missing cover-art caches: Map<id, expiry timestamp (Date.now()-based)>.
+// Only definitive 404s populate them; entries expire after the TTL so a
+// transient CDN 404 or newly uploaded cover is retried in a later session/job.
+const missingCoverArtReleaseIds = new Map<string, number>();
+const missingCoverArtReleaseGroupIds = new Map<string, number>();
+
+const pruneExpiredMissing = (
+  map: Map<string, number>,
+  now: number = Date.now(),
+): void => {
+  for (const [id, expiry] of map) {
+    if (expiry <= now) {
+      map.delete(id);
+    }
+  }
+};
+
+const isKnownMissing = (map: Map<string, number>, id: string): boolean => {
+  pruneExpiredMissing(map);
+  return map.has(id);
+};
+
+const markMissing = (map: Map<string, number>, id: string): void => {
+  const now = Date.now();
+  pruneExpiredMissing(map, now);
+  // Refresh insertion order so eviction (oldest-first) treats it as newest.
+  map.delete(id);
+  map.set(id, now + MISSING_COVER_ART_TTL_MS);
+  while (map.size > MISSING_COVER_ART_MAX_ENTRIES) {
+    const oldest = map.keys().next().value;
+    if (oldest === undefined) break;
+    map.delete(oldest);
+  }
+};
 
 export type TrackIdentificationJob = {
   trackId: string;
@@ -67,6 +104,11 @@ const processJob = async (job: TrackIdentificationJob): Promise<void> => {
   if (outcome.warning) {
     console.warn(
       `Track identification warning for track ${job.trackId}: ${outcome.warning}`,
+    );
+  }
+  if (outcome.skipReason && !outcome.error && !outcome.warning) {
+    console.warn(
+      `Track identification skipped for track ${job.trackId}: ${outcome.skipReason}`,
     );
   }
 
@@ -213,6 +255,9 @@ const processJob = async (job: TrackIdentificationJob): Promise<void> => {
         usePlayerStore
           .getState()
           .updateCurrentTrackArtwork(job.trackId, albumArtwork);
+        console.warn(
+          `Cover art skipped for track ${job.trackId}: reused-album-art`,
+        );
         artworkHandled = true;
       }
     }
@@ -227,15 +272,29 @@ const processJob = async (job: TrackIdentificationJob): Promise<void> => {
           ? (outcome.releaseGroupId ?? "").trim()
           : "";
 
-      if (UUID_PATTERN.test(effectiveReleaseId)) {
+      if (!UUID_PATTERN.test(effectiveReleaseId)) {
+        console.warn(
+          `Cover art skipped for track ${job.trackId}: no-release-id`,
+        );
+      } else {
         type FetchedArtwork = { bytes: Uint8Array; contentType: string };
         let fetched: FetchedArtwork | null = null;
+        let releaseDefinitive404 = false;
+        let releaseKnownMissing = false;
+        let groupDefinitive404 = false;
+        let groupErrored = false;
+        let groupNoUsable = false;
 
         const fetchFromGroup = async (): Promise<FetchedArtwork | null> => {
-          if (
-            !UUID_PATTERN.test(effectiveGroupId) ||
-            missingCoverArtReleaseGroupIds.has(effectiveGroupId)
-          ) {
+          if (!UUID_PATTERN.test(effectiveGroupId)) {
+            groupNoUsable = true;
+            return null;
+          }
+          if (isKnownMissing(missingCoverArtReleaseGroupIds, effectiveGroupId)) {
+            console.warn(
+              `Cover art skipped for track ${job.trackId}: cached-missing`,
+            );
+            groupNoUsable = true;
             return null;
           }
           const groupResult = await withTransientRetry(() =>
@@ -246,16 +305,22 @@ const processJob = async (job: TrackIdentificationJob): Promise<void> => {
               `Cover art fetch failed for track ${job.trackId} (release-group): ${groupResult.error.kind}` +
                 `${groupResult.error.status !== undefined ? ` ${groupResult.error.status}` : ""} ${groupResult.error.message}`,
             );
+            groupErrored = true;
             return null;
           }
           if (groupResult.data) {
             return groupResult.data;
           }
-          missingCoverArtReleaseGroupIds.add(effectiveGroupId);
+          markMissing(missingCoverArtReleaseGroupIds, effectiveGroupId);
+          groupDefinitive404 = true;
           return null;
         };
 
-        if (missingCoverArtReleaseIds.has(effectiveReleaseId)) {
+        if (isKnownMissing(missingCoverArtReleaseIds, effectiveReleaseId)) {
+          console.warn(
+            `Cover art skipped for track ${job.trackId}: cached-missing`,
+          );
+          releaseKnownMissing = true;
           // Known-missing release: go straight to the group fallback.
           fetched = await fetchFromGroup();
         } else {
@@ -273,9 +338,21 @@ const processJob = async (job: TrackIdentificationJob): Promise<void> => {
             fetched = releaseResult.data;
           } else {
             // Definitive release 404: record it even if the group fallback succeeds.
-            missingCoverArtReleaseIds.add(effectiveReleaseId);
+            markMissing(missingCoverArtReleaseIds, effectiveReleaseId);
+            releaseDefinitive404 = true;
             fetched = await fetchFromGroup();
           }
+        }
+
+        if (
+          (releaseDefinitive404 || releaseKnownMissing) &&
+          !fetched &&
+          !groupErrored &&
+          (groupDefinitive404 || groupNoUsable)
+        ) {
+          console.warn(
+            `Cover art skipped for track ${job.trackId}: 404-both`,
+          );
         }
 
         if (fetched) {
@@ -309,6 +386,9 @@ const processJob = async (job: TrackIdentificationJob): Promise<void> => {
               usePlayerStore
                 .getState()
                 .updateCurrentTrackArtwork(job.trackId, albumArtwork);
+              console.warn(
+                `Cover art skipped for track ${job.trackId}: reused-album-art`,
+              );
             }
           } else if (!trackArtworkEmpty) {
             // Track already has artwork, album does not: fill album from
@@ -378,9 +458,42 @@ const processJob = async (job: TrackIdentificationJob): Promise<void> => {
     if (
       !job.hasEmbeddedArtwork &&
       !isEmpty(latestArtworkRow.Artwork) &&
-      fileUri.toLowerCase().endsWith(".mp3")
+      fileUri.split(/[?#]/)[0].toLowerCase().endsWith(".mp3")
     ) {
-      writePatch.ArtworkPath = latestArtworkRow.Artwork;
+      // Defense in depth (#4): resolve the relative artwork path and only
+      // attach a JPEG/PNG file that exists within the native 5 MiB limit.
+      // On any failure, omit ArtworkPath (text fields still ride the write).
+      try {
+        const resolvedArtworkPath = resolveArtworkUri(
+          latestArtworkRow.Artwork ?? "",
+        );
+        const artworkExtensionPath = resolvedArtworkPath
+          .split(/[?#]/)[0]
+          .toLowerCase();
+        if (!/\.(?:jpe?g|png)$/.test(artworkExtensionPath)) {
+          console.warn(
+            `Skipping artwork embed for track ${job.trackId}: unsupported artwork extension`,
+          );
+        } else {
+          const artworkFile = new File(resolvedArtworkPath);
+          const artworkSize = artworkFile.size;
+          if (
+            !artworkFile.exists ||
+            !(artworkSize > 0 && artworkSize <= 5 * 1024 * 1024)
+          ) {
+            console.warn(
+              `Skipping artwork embed for track ${job.trackId}: artwork missing or invalid size`,
+            );
+          } else {
+            writePatch.ArtworkPath = resolvedArtworkPath;
+          }
+        }
+      } catch (error) {
+        console.warn(
+          `Skipping artwork embed for track ${job.trackId}: artwork pre-check failed`,
+          error,
+        );
+      }
     }
   }
 
@@ -401,7 +514,10 @@ const processJob = async (job: TrackIdentificationJob): Promise<void> => {
 
     try {
       const r = await MetadataModule.writeMetadata(fileUri, writePatch);
-      if (
+      if (r.written && r.message) {
+        // Partial write: text saved, artwork skipped natively (#4 contract).
+        console.warn(job.trackId, r.message);
+      } else if (
         !r.written &&
         r.reason !== "unsupported-format" &&
         r.reason !== "no-changes"
