@@ -1,4 +1,4 @@
-# MyMusicPlayer
+# TagTrack
 
 > **Work in Progress** — Local import, playback, audio fingerprinting, metadata/artwork tagging, and the backend proxy are working. Background playback, album views, and syncing are still planned.
 
